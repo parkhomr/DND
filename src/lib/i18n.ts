@@ -14,6 +14,7 @@ export const ru = {
     string
   >,
   nav: {
+    world: 'Живой мир',
     play: 'Приключение',
     inventory: 'Инвентарь',
     character: 'Персонаж',

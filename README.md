@@ -1,21 +1,21 @@
 # LIVING REALMS · Живые миры
 
-An illustrated, Russian-language, single-player fantasy RPG set in **Вейр** — a city that hears bells beneath the ground, seven years after every bell was removed. Create a character, follow or ignore three opening mysteries, explore nine locations, negotiate, steal, trade, fight, buy a tavern, and live with persistent consequences.
+A Russian-language, illustrated single-player RPG set in **Вейр**, a city that hears bells beneath the ground. Create a character, pursue or ignore three opening mysteries, and change a persistent world through exploration, negotiation, trade and tactical combat.
 
-This is a runnable game, with an intentionally bounded authored offline campaign and an optional OpenAI interpreter/narrator. It is **not an unlimited world simulator**. See the limits below.
+The **Living World update** extends the existing game with validated multi-stage action plans, recurring adventures, NPC routines, faction operations, scene objects, property and new combat abilities. It runs offline; an optional OpenAI adapter can compose supported mechanics from natural Russian.
 
-![The Last Ember](docs/gameplay-desktop.png)
+![A plan unfolding at the causeway](docs/action-plan-desktop.png)
 
-## Start locally
+## Run locally
 
-Requirements: **Node.js 22.13+** (tested with 26.10), npm, and a modern browser. SQLite is provided by Node; no external database, account, Docker, or API key is needed.
+Requires **Node.js 22.13+**, npm and a modern browser. Node provides SQLite; no external database or API key is required.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Open **http://127.0.0.1:5173**. Vite serves the interface and proxies `/api` to Express on port 3001. Keep using the same host and browser profile to retain your anonymous session. All game actions save automatically to `data/realms.sqlite`.
+Open **http://127.0.0.1:5173**. Vite proxies `/api` to Express on port 3001. Use the same hostname and browser profile to retain your anonymous session. Actions save automatically to `data/realms.sqlite`.
 
 For a production build served by one local process:
 
@@ -24,101 +24,62 @@ npm run build
 npm start
 ```
 
-Open **http://127.0.0.1:3001**. `npm start` requires a prior build. Both modes bind to loopback by default. Nothing is published or deployed.
+Open **http://127.0.0.1:3001**. Both modes bind to loopback by default. Stop an older server if its port is occupied. Production supports `HOST` and `PORT`; the development proxy uses port 3001. Nothing is deployed by these commands.
 
-If port 3001 is occupied, stop the old game server first. For production, `PORT` and `HOST` are configurable; the development proxy is deliberately fixed to port 3001 in `vite.config.ts`.
+## Play the update
 
-## Optional AI provider
+- Open **Живой мир** for nearby objects, new adventures, NPCs, factions and businesses. The original map, journal, inventory, character sheet and save screens remain available.
+- Try `Подкупить Бора за 5 монет` at the causeway: payment and persuasion are separate stages. Continue or cancel the plan; already completed actions remain. Save bookmarks preserve unfinished plans.
+- Try `Нанять Ясеня` at the barracks. A paid companion follows the hero and supports combat. Wages recur daily; distrust or unpaid wages can end the contract.
+- Buy tools, paper and rope at the market. Locks, disarming, forgery and ambushes use actual possessions. Opening a container transfers its contents once. Evidence must be investigated; reading a locked container reveals no clue.
+- Use **Узнать слухи** or talk to the new residents. Six adventure structures cover investigation, diplomacy, heists, defense, exploration and trade. Find evidence, resolve the obstacle and return to the giver. Deadlines, failures, abandonment, alternate resolutions and faction-funded rewards persist.
+- Explore **15 authored locations**, including the docks, barracks, archive, causeway, farm and quarry. **Разведать путь** discovers persistent woodland, cave or ruin sites, up to 18 per campaign. Their routes, layouts, caches and camps remain saved. A broken bridge closes travel and changes the illustration.
+- Rent, buy or improve property; found a small camp in discovered territory. Income, expenses, lease expiry, supply disruption and prices advance with game time. Destroyed businesses stop earning.
+- NPCs have goals, trust, fear, loyalty, possessions and local memories. The merchant closes at night. Witnessed public news spreads through the city after a delay; remote residents do not automatically learn it.
+- Each class has two additional combat abilities with costs/cooldowns. Archers, brutes and hexers behave differently; roots, blindness, fire hazards and prepared ambushes affect tactics. Level-ups grant a choice of four talents. Select an enemy and use the ability buttons, or name an ability in Russian.
 
-Copy the example and edit `.env` locally. Never put a key in client code, a `VITE_` variable, chat, or source control.
+The original class abilities, three quests, dice tray, equipment, rest, defeat recovery and named saves still work. `I`, `C`, `J`, `M` and `Esc` open the familiar screens; matching Russian keyboard-layout keys work too. Shortcuts are ignored while typing. `Enter` submits an action; `Shift+Enter` adds a line break.
+
+## Optional AI
 
 ```sh
 cp .env.example .env
 ```
 
-```dotenv
-OPENAI_API_KEY=your_local_key
-OPENAI_MODEL=gpt-4.1-mini
-PORT=3001
-HOST=127.0.0.1
-DATABASE_PATH=./data/realms.sqlite
-```
+Edit `.env` locally and restart the server. Set `OPENAI_API_KEY` and `OPENAI_MODEL` to an available model supporting the Responses API and strict JSON-schema output. Never use a `VITE_` variable for a secret or commit `.env`.
 
-Restart the server. The header changes from **СИМУЛЯЦИЯ** to **ИИ-МАСТЕР** when a key is configured; this indicates configuration, not an authenticated provider health check. Choose an available model supporting the Responses API and strict JSON-schema structured outputs. The model ID is configurable and is not dynamically selected.
+Status distinguishes **demo**, **configured**, **connected** and **unavailable**. Configuring a key does not establish connectivity. The settings screen has an explicit health check; with a key it makes a small provider request, limited to once a minute per session. There are no background paid health pings.
 
-The server sends a compact current context to OpenAI's Responses endpoint, validates one proposed intent with Zod, and executes only an allowlisted server handler. Dialogue receives only the current NPC's local knowledge. A second optional response writes grounded prose **after** the mechanical transaction commits. Generic nonmaterial improvisation gets a server-selected skill check; it cannot fabricate inventory, money, deaths, property or locations. Model-generated prose is never used as a state mutation.
+The model proposes a plan of 1–6 stages using 12 validated primitives. The server checks location, ownership, materials, causal checks and costs; it chooses DCs, dice and consequences. One stage resolves per interaction. Unsupported requests receive a constraint and alternatives. Model prose never mutates game state. NPC dialogue receives that NPC's knowledge rather than the entire campaign's secrets.
 
-On timeout, rate limit, invalid JSON, refusal, authentication failure, or other interpretation errors, the action falls back to the authored interpreter and a Russian notice appears in the chronicle. If only the optional prose call fails, the committed authored outcome remains. Requests time out after 25 seconds each. No live key was available during implementation: the adapter was tested with mocked HTTP responses, **not a real paid API call**.
+Provider requests have a default 12-second timeout, configurable between 1 and 20 seconds via `AI_TIMEOUT_MS`. Only 429/5xx responses get one retry. Input context is capped at 20,000 characters; plan output is capped at 2,200 tokens and narrative output at 900. Errors fall back to the authored adapter with a visible notice. Already committed mechanics survive a prose failure.
 
-Official contract reference: [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
+Settings show persistent session-scoped request/token totals. Optional `AI_INPUT_USD_PER_MILLION` and `AI_OUTPUT_USD_PER_MILLION` enable estimated cost; supply your model's rates. No rates are guessed. Failed requests may be billed without returning usage, so these figures are diagnostics rather than an invoice. Save restoration does not reset API spend.
 
-## Play
+**No live API key was available for verification.** Provider behavior was tested with mocked responses, failures and timeouts. Live access, latency and narrative quality still need an acceptance pass. Official contract: [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
 
-- Create a name, ancestry, class, background, attribute focus, and portrait. Classes have different attributes, equipment, hit points, mana, and abilities.
-- Click scene markers or enter Russian natural-language actions. `Enter` submits; `Shift+Enter` inserts a line break. Suggestions are conveniences, not the only actions.
-- Offline examples: `Поговорить с Ивой`, `Я пытаюсь убедить Иву, что умею хранить тайны`, `Обыскать камин`, `Иду на площадь`, `Поговорить с Сычом`, `Освободить заключённого хитростью`, `Купить зелье`, `Я хочу открыть таверну`.
-- `I`: inventory; `C`: character; `J`: journal; `M`: map; `Esc`: adventure. Matching Russian keyboard-layout keys also work. Shortcuts are ignored while typing.
-- The map allows travel along connected roads. The crypt is locked until you have the key. The cave layout is generated once from the campaign seed and persists.
-- In combat, click up to three traversable cells away to move once, select an enemy, then attack, cast, guard, use a potion or attempt to flee. Melee requires adjacency. Walls block fire spells. The enemy acts after your action, or first if it wins initiative.
-- Warriors use Second Wind once per rest; mages cast a fire spark; wardens heal. Rogues gain extra damage against wounded enemies. The crypt's echo can force wisdom saving throws against fear.
-- Rest in a tavern, temple or the abandoned village; time advances and factions continue their agendas. Defeat rescues the hero at a cost instead of destroying the campaign.
-- Buying, equipping and selling are real validated transactions. To sell equipped gear, first equip something else. Food cannot be consumed in combat. Full-health consumables are not wasted.
-- The free dice tray supports d4, d6, d8, d10, d12 and d20, advantage and disadvantage. Free dice do not override a resolved check.
-- Named save bookmarks can be restored independently of autosave. The save screen also switches between your campaigns. Returning to the menu does not delete progress.
-- Sound is off initially. Settings include volume, motion reduction, particles and larger narrative text. Desktop has a persistent chronicle; mobile has world/chronicle tabs.
+## Saves and upgrades
 
-### An optional opening route
+Existing campaigns and bookmarks load through a lazy schema-2 hydration. Before opening a legacy on-disk database for migration, the server creates a sibling `*.v1-backup-<timestamp>.sqlite` backup using SQLite. Original snapshot rows are preserved; restored snapshots receive the new simulation fields and a new campaign version. Existing hero stats, possessions and world outcomes are retained.
 
-Talk to Ива → visit the square → temple → crypt → inspect the bell → defeat its guardians → return to Весна. Or seek Сыч's prisoner rescue, follow Орен into the forest, explore ruins, trade, or ignore all three. Scheduled events can change or close an opportunity without ending the campaign.
+For manual backups, stop the server and copy the database; preserve the browser profile/session cookie too. The chronicle JSON export is a readable record, not an importable save. There is no account recovery after losing the cookie. Anonymous sessions and the single-process lock model are intended for local play.
 
-## What is implemented
-
-- Full Russian interface: illustrated menu, three-stage creator, exploration, tactical combat, inventory/equipment/shop, character sheet, world map, journal, settings, named saves and explicit single-player lobby information.
-- Four classes, four ancestries, five backgrounds, six portraits, six recurring NPCs, nine connected locations, six factions, three authored opening quest arcs, discoveries, one generated cave layout, persistent buildings destroyed by fire, and permanent named-NPC deaths after actual combat.
-- Health, mana, equipment, currency, XP/levels, proficiency, ability checks, saving throws, advantage/disadvantage, initiative, AC, critical combat hits, damage, healing, fear, wound/smoke statuses, movement, obstacles, enemy pursuit and combat rewards.
-- An authored offline intent interpreter with clear unsupported-action feedback. OpenAI adapter for broader phrasing, contextual dialogue and constrained nonmaterial improvisation.
-- Time-based faction agendas, witness-specific crime memories, dead-NPC absence and closed services, relationship changes, reputation, wanted status, finite merchant stock, validated sales, nonrepeatable loot/quest rewards and purchasable income-generating property.
-- SQLite WAL persistence, atomic world/hero updates, optimistic versions, duplicate action protection, HttpOnly session ownership, same-origin checks, request limits, bounded model context and server-only keys.
-- Original generated illustrations and portraits, original SVG scenes/cartography, locally served Cyrillic fonts, responsive layouts, particles, transitions, generated rain ambience and interaction sounds.
-
-## Validation
+## Verification
 
 ```sh
 npm run check
 npm test
 npm run build
-```
-
-`npm test` executes the rules, persistence and AI-adapter tests in one process, avoiding loader behavior differences across Node versions. Randomness is dependency-injected for deterministic mechanical tests. Production rolls use `node:crypto.randomInt`.
-
-Browser tests use an **isolated** SQLite database in the operating-system temp directory and a separate production server on port 3101:
-
-```sh
 npx playwright install chromium --only-shell
-npm run build
 npm run test:e2e
 ```
 
-If using a custom browser cache, set `PLAYWRIGHT_BROWSERS_PATH` consistently for installation and tests. This implementation session used `/tmp/lr-playwright`. Linux may require Playwright's documented browser system libraries.
+The browser suite uses a separate temporary database/server; new scenario fixtures use in-memory SQLite and injected deterministic dice. Production dice use `node:crypto`. For a custom browser cache, set `PLAYWRIGHT_BROWSERS_PATH` consistently; this session used `/tmp/lr-playwright`.
 
-The browser suite covers desktop/mobile creation, the opening scene, NPC dialogue, free-text checks, dice, shopping, saved bookmarks, reload persistence, travel, restoration, combat movement, enemy turns, spell resource costs, combat reloads, settings, overflow, session isolation, invalid schemas, duplicate IDs and stale versions. Screenshots are in `docs/`; failure traces and the HTML report are ignored build artifacts. See [QA](docs/QA.md) for the actual final results and limits.
+See [actual QA results](docs/QA.md), [architecture](docs/ARCHITECTURE.md), [mechanics and constraints](docs/LIVING_WORLD.md), [asset provenance](docs/ASSETS.md), [rules attribution](public/credits.html), and [remaining work](TODO.md).
 
-## Architecture and persistence
+## Scope and remaining work
 
-See [architecture](docs/ARCHITECTURE.md), [asset provenance and prompts](docs/ASSETS.md), [rules attribution](public/credits.html), and [continuation work](TODO.md).
+This is a bounded, playable local game. Adventure generation uses six authored structures with state-dependent selection, evidence and consequences; it is not unrestricted story synthesis. Geography uses persistent templates with a campaign cap. Disguise and forged papers are temporary mechanical conditions, not a full identity simulation; following someone prepares stealth rather than a detailed pursuit. Faction organization records an allied network and changes resources, not a complete revolution simulator. A settlement is a small upgradable camp/business, not a city builder. NPC routines and rumor transport are deliberately small deterministic simulations.
 
-The browser stores only presentation preferences and the last campaign ID. The HttpOnly session cookie identifies the owner; the server owns all campaign state. SQLite stores the campaign aggregate as JSON in a transaction, named snapshots separately, and processed action IDs for idempotency. This deliberately simpler local design avoids PostgreSQL/Prisma setup while retaining atomicity and restart persistence.
-
-To back up a campaign, **stop the server**, then copy `data/realms.sqlite` and preserve the browser profile/cookie. A visible-chronicle JSON export is a readable record, **not** an importable save. There is no account recovery if the session cookie is deleted. Do not treat anonymous local sessions as internet-ready authentication.
-
-## Deliberate limits and next development priorities
-
-1. **Single player.** Lobby UI explains the limitation; rooms, networking, independent characters and private multiplayer actions are not implemented.
-2. **Bounded world simulation.** The model interprets natural language but cannot implement arbitrary new systems. Revolutions, romance, businesses and crime have only the mechanical effects expressly supported above. No unlimited generated geography, fully autonomous NPC lives, detailed poisoning, monarch succession, cult management or merchant empires.
-3. **Finite authored content.** Nine locations and three quest arcs form a complete opening campaign, not a full-length commercial RPG. The crypt can be resolved; exploration remains available afterward. Generated caves reuse the tactical tile set.
-4. **Adapted rules.** No full SRD character builder, full spellbook, multiplayer initiative, opportunity attacks, full stealth system, equipment class restrictions, permanent death or encumbrance penalties. Inventory weight is informational. Wounds are descriptive; smoke affects checks/attacks, and fear affects attacks until resisted.
-5. **AI prose is non-authoritative.** Schema validation prevents arbitrary mutation, not every possible narrative inconsistency. Grounding is enforced by narrow contexts and prompts; a live-model quality pass remains necessary. No streaming responses, provider cost accounting or alternate provider yet.
-6. **Local persistence model.** No distributed locks, multi-process server support, account login, save import, migrations framework or remote deployment hardening. Session cookie ownership and version checks are intended for one local server. Named snapshots retain their originating campaign.
-7. **Presentation.** Two painted scenes and one portrait atlas are generated original assets. Other scenes and the world map are original programmatic illustrations. Sound is synthesized; no recorded soundtrack. Browser tests do not establish audio fidelity or every device/browser's accessibility.
-
-Next priorities: a live-provider acceptance pass; richer validated interaction/effect schemas and authored quest consequences; then authenticated multiplayer with room-scoped authorization, per-character views, independent turns and integration tests. Preserve server authority while expanding the simulation.
+Single player remains the supported mode. [The multiplayer plan](docs/MULTIPLAYER.md) covers authentication, room ownership, independent characters, private views, synchronization and reconnection; none is advertised as working. Live-model quality, deeper adventure-specific resolutions, balance over long campaigns, accessibility and broader device/browser testing remain priorities. No public deployment or paid services were used for this update.

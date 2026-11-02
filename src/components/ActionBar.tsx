@@ -1,3 +1,5 @@
+import { locationFor } from '../lib/world';
+import { PlanQueue } from './LivingView';
 import { useRef, useState } from 'react';
 import type { Command, PublicCampaign, Roll, View } from '../lib/types';
 import { LOCATIONS } from '../lib/content';
@@ -24,9 +26,10 @@ export function ActionBar({
   };
   const suggestions = campaign.combat
     ? ['Атаковать противника', 'Защитная стойка', 'Попытаться отступить']
-    : LOCATIONS[campaign.world.location].suggestions;
+    : locationFor(campaign).suggestions;
   return (
     <div className="action-area">
+      <PlanQueue campaign={campaign} onCommand={onCommand} busy={busy} />
       <div className="suggestions">
         <span>ЧТО ВЫ СДЕЛАЕТЕ?</span>
         {suggestions.map((s, i) => (
@@ -103,6 +106,14 @@ export function ActionBar({
               <kbd>{['I', 'C', 'J', 'M'][i]}</kbd>
             </button>
           ))}
+          <button
+            aria-label="Живой мир"
+            title="Люди, объекты и новые дела"
+            onClick={() => onView('world')}
+          >
+            <Icon name="leaf" size={19} />
+            <span>Живой мир</span>
+          </button>
         </div>
         <div className="quick-slots">
           <button

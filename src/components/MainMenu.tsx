@@ -25,7 +25,7 @@ export function MainMenu({
         <span className="small-brand">
           <Sigil size={32} /> СТУДИЯ НЕРАССКАЗАННЫХ ИСТОРИЙ
         </span>
-        <span className="edition">ХРОНИКИ ВЕЙРА · ГЛАВА I</span>
+        <span className="edition">ХРОНИКИ ВЕЙРА · ЖИВОЙ МИР</span>
       </header>
       <section className="menu-content">
         <div className="eyebrow">
@@ -77,7 +77,7 @@ export function MainMenu({
             : 'Мастер на основе ИИ'}
           <small>
             {provider.mode === 'demo'
-              ? 'Ограниченный режим. Полная свобода формулировок — с подключённой моделью.'
+              ? 'Без ИИ доступны авторские намерения и общие механики. Модель понимает более свободные формулировки.'
               : 'Решения за вами. Последствия — за миром.'}
           </small>
         </div>

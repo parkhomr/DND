@@ -1,3 +1,5 @@
+import { ensureLiving, simulateLiving } from './living-world';
+import { locationFor, npcsAt } from '../src/lib/world';
 import { randomInt, randomUUID, createHash } from 'node:crypto';
 import { CLASSES, ITEMS, LOCATIONS, NPCS } from '../src/lib/content';
 import { modifier, ru } from '../src/lib/i18n';
@@ -98,7 +100,10 @@ export function armorClass(h: Hero) {
     (item?.ac ?? 10) +
     (item?.id === 'chain'
       ? 0
-      : Math.min(modifier(h.attributes.dex), item?.id === 'leather' ? 2 : 10))
+      : Math.min(
+          modifier(h.attributes.dex),
+          ['leather', 'mantle'].includes(item?.id ?? '') ? 2 : 10,
+        ))
   );
 }
 export function gainItem(c: Campaign, id: string, amount = 1) {
@@ -115,6 +120,7 @@ export function xp(c: Campaign, amount: number) {
   while (c.hero.level < 10 && c.hero.xp >= c.hero.level * 100) {
     c.hero.xp -= c.hero.level * 100;
     c.hero.level++;
+    if (c.world.living) c.world.living.talentPoints++;
     const hp = 5 + modifier(c.hero.attributes.con);
     c.hero.maxHp += hp;
     c.hero.hp = Math.min(c.hero.maxHp, c.hero.hp + hp);
@@ -302,9 +308,19 @@ export function createCampaign(input: CharacterInput): Campaign {
     'Куда идти и кому верить — решаете вы. Нажимайте на метки в сцене или опишите своё действие внизу. Игра сохраняется автоматически.',
     'system',
   );
+  ensureLiving(c);
   return c;
 }
 export function advanceTime(c: Campaign, minutes: number) {
+  if (minutes > 60) {
+    let remaining = minutes;
+    while (remaining > 0) {
+      const slice = Math.min(60, remaining);
+      advanceTime(c, slice);
+      remaining -= slice;
+    }
+    return;
+  }
   const before = c.world.tick;
   c.world.tick += minutes;
   c.world.day = 1 + Math.floor((c.world.tick + 1200) / 1440);
@@ -345,11 +361,16 @@ export function advanceTime(c: Campaign, minutes: number) {
       );
     }
   }
-  if (c.world.flags.ownsTavern && Math.floor(c.world.tick / 120) > Math.floor(before / 120)) {
+  if (
+    !c.world.living &&
+    c.world.flags.ownsTavern &&
+    Math.floor(c.world.tick / 120) > Math.floor(before / 120)
+  ) {
     const earned = 10 * (Math.floor(c.world.tick / 120) - Math.floor(before / 120));
     c.hero.gold += earned;
     event(c, `Ваша таверна принесла ${earned} монет дохода.`, 'system');
   }
+  simulateLiving(c, before);
   if (c.events.length > 200) {
     const removed = c.events.splice(0, c.events.length - 150);
     c.summary = [c.summary, ...removed.filter((e) => e.kind === 'system').map((e) => e.text)]
@@ -362,19 +383,30 @@ export function remember(c: Campaign, npcId: string, memory: string) {
   if (n && !n.memories.includes(memory)) n.memories = [...n.memories, memory].slice(-12);
 }
 export function crime(c: Campaign, description: string, severity = 1) {
-  const witnesses = LOCATIONS[c.world.location].npcs.filter((id) => c.world.npcs[id].alive);
+  const witnesses = npcsAt(c);
   c.world.facts.push(description);
   if (!witnesses.length) return;
+  const living = ensureLiving(c);
+  living.rumorQueue ??= [];
+  living.rumorQueue.push({
+    text: description,
+    origin: c.world.location,
+    at: c.world.tick + 120,
+    delivered: false,
+  });
   c.world.wanted += severity;
   for (const id of witnesses) {
     remember(c, id, description);
     c.world.npcs[id].relationship -= severity * 10;
+    living.npcs[id].trust = Math.max(0, living.npcs[id].trust - severity * 8);
+    living.npcs[id].fear = Math.min(100, living.npcs[id].fear + severity * 8);
+    living.npcs[id].loyalty = Math.max(0, living.npcs[id].loyalty - severity * 5);
   }
   const f = c.world.factions.find((f) => f.id === 'court')!;
   f.reputation -= severity * 5;
 }
 export function describeLocation(c: Campaign, id: LocationId) {
   return c.world.destroyed.includes(id)
-    ? `${LOCATIONS[id].name}: обугленные балки и холодная зола. Здесь помнят устроенный вами пожар.`
-    : LOCATIONS[id].description;
+    ? `${locationFor(c, id).name}: обугленные балки и холодная зола. Здесь помнят устроенный вами пожар.`
+    : locationFor(c, id).description;
 }

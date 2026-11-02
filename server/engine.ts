@@ -1,3 +1,7 @@
+import { useAbility, chooseTalent } from './abilities';
+import { beginPlan, continuePlan } from './actions';
+import { ensureLiving, itemPrice, offerAdventure } from './living-world';
+import { locationFor, npcsAt } from '../src/lib/world';
 import { ITEMS, LOCATIONS, NPCS } from '../src/lib/content';
 import type { Campaign, Command, Intent, LocationId } from '../src/lib/types';
 import { afterConsumable, combatAction, startCombat } from './combat';
@@ -20,7 +24,7 @@ import {
 function requireNpc(c: Campaign, id: string) {
   if (c.world.destroyed.includes(c.world.location))
     throw new Error('После пожара это место покинули все жители.');
-  if (!LOCATIONS[c.world.location].npcs.includes(id) || !c.world.npcs[id]?.alive)
+  if (!npcsAt(c).includes(id) || !c.world.npcs[id]?.alive)
     throw new Error('Этого собеседника здесь нет.');
   return NPCS[id];
 }
@@ -34,6 +38,31 @@ export function resolve(
   rng: Random = secureRandom,
   allowImprovisation = false,
 ) {
+  const living = ensureLiving(c);
+  if (command.type === 'plan') {
+    const elapsed = beginPlan(c, command.plan, rng);
+    advanceTime(c, elapsed);
+    return;
+  }
+  if (command.type === 'continue') {
+    advanceTime(c, continuePlan(c, rng));
+    return;
+  }
+  if (command.type === 'cancelPlan') {
+    living.pending = null;
+    event(c, 'Замысел отменён. Уже совершённые действия остаются в мире.', 'system');
+    return;
+  }
+  if (command.type === 'ability') {
+    useAbility(c, command.id, command.target, rng);
+    advanceTime(c, 1);
+    return;
+  }
+  if (command.type === 'talent') {
+    requirePeace(c);
+    chooseTalent(c, command.id);
+    return;
+  }
   if (command.type === 'roll') {
     const roll = dice(command.sides, 'Свободный бросок', 0, undefined, command.mode, rng);
     event(
@@ -47,6 +76,11 @@ export function resolve(
   const i = command.type === 'intent' ? command.intent : parsed;
   if (!i) throw new Error('Не удалось распознать действие.');
   if (command.type === 'text') event(c, command.text, 'action');
+  if (i.kind === 'ability') {
+    useAbility(c, i.target, i.detail, rng);
+    advanceTime(c, 1);
+    return;
+  }
   if (c.combat && ['attack', 'cast', 'guard', 'move', 'flee'].includes(i.kind)) {
     combatAction(c, i, rng);
     advanceTime(c, 1);
@@ -78,16 +112,32 @@ export function resolve(
         break;
       }
       event(c, first ? n.greeting : repeatDialogue(c, n.id), 'dialogue', { speaker: n.name });
+      if (!first && living.npcs[n.id].rumors.length) {
+        const rumor = living.npcs[n.id].rumors.shift()!;
+        event(c, `«До меня дошло кое-что: ${rumor}»`, 'dialogue', { speaker: n.name });
+      }
       state.relationship = Math.min(100, state.relationship + (first ? 5 : 1));
-      remember(c, n.id, `Встреча с ${c.hero.name} в ${LOCATIONS[c.world.location].name}.`);
+      remember(c, n.id, `Встреча с ${c.hero.name} в ${locationFor(c).name}.`);
+      if (first && ['dina', 'jasen', 'tala'].includes(n.id)) {
+        offerAdventure(
+          c,
+          n.id === 'dina' ? 'investigation' : n.id === 'tala' ? 'trade' : 'defense',
+        );
+      }
       if (n.id === 'iva' && first) {
-        gainItem(c, 'key');
+        const hadKey = (living.npcs.iva.inventory.key ?? 0) > 0;
+        if (hadKey) {
+          living.npcs.iva.inventory.key--;
+          gainItem(c, 'key');
+        }
         const q = c.world.quests.find((q) => q.id === 'bell')!;
         q.status = 'active';
         q.objective = 'Найдите вход в крипту под храмом. Ключ Ивы откроет решётку.';
         event(
           c,
-          'Ива оставляет на столе ключ с чёрной нитью. «Когда спустишься, не отвечай, если позовут по имени».',
+          hadKey
+            ? 'Ива оставляет на столе ключ с чёрной нитью. «Когда спустишься, не отвечай, если позовут по имени».'
+            : 'Ива смотрит на пустой карман. «Ключ уже не у меня. Найди его — решётка под храмом всё ещё заперта».',
           'dialogue',
           { speaker: n.name },
         );
@@ -112,7 +162,10 @@ export function resolve(
       if (n.id === 'vesna' && c.hero.inventory.seal) {
         if (!c.world.flags.blessed) {
           c.world.flags.blessed = true;
-          gainItem(c, 'charm');
+          if ((living.npcs.vesna.inventory.charm ?? 0) > 0) {
+            living.npcs.vesna.inventory.charm--;
+            gainItem(c, 'charm');
+          }
           event(
             c,
             'Весна вручает вам серебряного ворона. «Теперь тишина — это просто тишина».',
@@ -126,14 +179,25 @@ export function resolve(
     case 'travel': {
       requirePeace(c);
       const dest = i.target as LocationId;
-      if (!LOCATIONS[c.world.location].exits.includes(dest))
+      if (!locationFor(c).exits.includes(dest))
         throw new Error('Прямой дороги нет. Выберите соседнее место на карте.');
       if (dest === 'crypt' && !c.hero.inventory.key)
         throw new Error('Решётка заперта. У незнакомки в таверне есть ключ с чёрной нитью.');
       if (c.world.destroyed.includes(dest)) {
         event(c, 'Вы ступаете в пепел. От прежнего здания остались только стены.');
       }
+      if (
+        c.world.location === 'causeway' &&
+        ['farm', 'quarry'].includes(dest) &&
+        c.world.wanted >= 3 &&
+        living.npcs.bor.trust < 10 &&
+        !living.conditions.some((s) => ['forged', 'hidden'].includes(s.id) && s.charges > 0)
+      )
+        throw new Error(
+          'Страж гати задерживает разыскиваемых. Договоритесь с Бором, подготовьте грамоту или скрытый путь.',
+        );
       c.world.location = dest;
+      for (const npc of Object.values(living.npcs)) if (npc.hired) npc.location = dest;
       if (!c.world.visited.includes(dest)) {
         c.world.visited.push(dest);
         xp(c, 10);
@@ -153,6 +217,8 @@ export function resolve(
         !c.world.npcs[c.world.location === 'market' ? 'silas' : 'mara'].alive
       )
         throw new Error('Лавка больше не работает. Здесь некому продавать товары.');
+      if (!npcsAt(c).includes(c.world.location === 'market' ? 'silas' : 'mara'))
+        throw new Error('Торговец ушёл. Проверьте распорядок дня и вернитесь в рабочее время.');
       const id = i.target;
       const item = Object.hasOwn(ITEMS, id) ? ITEMS[id] : undefined;
       if (
@@ -164,9 +230,10 @@ export function resolve(
         )
       )
         throw new Error('Этот товар здесь не продаётся. Посетите Медные ряды.');
-      const price = item.price + (id === 'bread' && c.world.flags.tax ? 2 : 0);
+      const price = itemPrice(c, id);
       if (c.hero.gold < price) throw new Error(`Недостаточно монет. Нужно ${price}.`);
       c.hero.gold -= price;
+      living.market.treasury += price;
       c.world.stock[id]--;
       gainItem(c, id);
       event(c, `Куплено: ${item.name}. −${price} монет.`, 'system');
@@ -176,6 +243,8 @@ export function resolve(
       requirePeace(c);
       if (c.world.destroyed.includes(c.world.location) || !c.world.npcs.silas.alive)
         throw new Error('Лавка больше не работает. Здесь некому покупать ваши вещи.');
+      if (!npcsAt(c).includes('silas'))
+        throw new Error('Силаса сейчас нет в лавке. Вернитесь в рабочее время.');
       const item = Object.hasOwn(ITEMS, i.target) ? ITEMS[i.target] : undefined;
       if (c.world.location !== 'market') throw new Error('Продать вещи можно на рынке.');
       if (!item || item.type === 'quest') throw new Error('Этот предмет не продаётся.');
@@ -183,6 +252,8 @@ export function resolve(
         throw new Error('Сначала снимите предмет.');
       takeItem(c, i.target);
       const price = Math.floor(item.price / 2);
+      if (living.market.treasury < price) throw new Error('У торговца недостаточно монет.');
+      living.market.treasury -= price;
       c.hero.gold += price;
       c.world.stock[i.target] = (c.world.stock[i.target] ?? 0) + 1;
       event(c, `Продано: ${item.name}. +${price} монет.`, 'system');
@@ -190,7 +261,10 @@ export function resolve(
     }
     case 'use': {
       const item = Object.hasOwn(ITEMS, i.target) ? ITEMS[i.target] : undefined;
-      if (!item || item.type !== 'consumable') throw new Error('Выберите расходуемый предмет.');
+      if (!item || item.type !== 'consumable' || (!item.heal && !item.mana))
+        throw new Error(
+          'Этот материал нужен для подготовки, ремонта или исследования. Выберите еду либо зелье, чтобы использовать напрямую.',
+        );
       if (c.combat && i.target === 'bread') throw new Error('Во время боя некогда обедать.');
       if (item.heal && c.hero.hp === c.hero.maxHp)
         throw new Error('Здоровье уже полностью восстановлено.');
@@ -304,6 +378,9 @@ export function resolve(
           if (c.world.npcs.oren.alive) {
             remember(c, 'oren', 'Вы спасли мою дочь.');
             c.world.npcs.oren.relationship += 40;
+            living.npcs.oren.trust = Math.min(100, living.npcs.oren.trust + 40);
+            living.npcs.oren.loyalty = Math.min(100, living.npcs.oren.loyalty + 20);
+            living.npcs.oren.goal = 'Сберечь семью и помочь тем, кто ей помог.';
           }
         } else if (loc === 'cave') {
           gainItem(c, 'relic');
@@ -342,6 +419,11 @@ export function resolve(
       const n = requireNpc(c, i.target);
       if (c.world.flags[`robbed_${n.id}`])
         throw new Error('После прошлой попытки здесь уже нечего взять.');
+      const purse = ensureLiving(c).npcs[n.id];
+      if (purse.gold < 9)
+        throw new Error(
+          'В кошельке недостаточно монет. Выберите другую цель или иной способ получить деньги.',
+        );
       const roll = check(c, 'dex', 14, 'Ловкость рук', rng);
       event(
         c,
@@ -353,6 +435,7 @@ export function resolve(
       );
       c.world.flags[`robbed_${n.id}`] = true;
       if (roll.success) {
+        purse.gold -= 9;
         c.hero.gold += 9;
         xp(c, 10);
       } else crime(c, `${c.hero.name}: преступление — попытка ограбить ${n.name}.`, 2);
@@ -386,10 +469,7 @@ export function resolve(
       break;
     }
     case 'attack': {
-      if (
-        LOCATIONS[c.world.location].danger < 2 ||
-        LOCATIONS[c.world.location].npcs.includes(i.target)
-      ) {
+      if (locationFor(c).danger < 2 || npcsAt(c).includes(i.target)) {
         const n = requireNpc(c, i.target);
         crime(c, `${c.hero.name}: преступление — нападение на ${n.name}.`, 3);
         event(
@@ -445,10 +525,10 @@ export function resolve(
         'narration',
         { roll },
       );
-      crime(c, `Пожар: ${c.hero.name} попытался сжечь ${LOCATIONS[loc].name}.`, 3);
+      crime(c, `Пожар: ${c.hero.name} попытался сжечь ${locationFor(c, loc).name}.`, 3);
       if (roll.success) {
         c.world.destroyed.push(loc);
-        c.world.facts.push(`${LOCATIONS[loc].name} уничтожено пожаром.`);
+        c.world.facts.push(`${locationFor(c, loc).name} уничтожено пожаром.`);
       } else if (!c.hero.conditions.includes('Дым в глазах'))
         c.hero.conditions.push('Дым в глазах');
       break;
@@ -459,6 +539,8 @@ export function resolve(
         throw new Error('Сделку некому заверить: лавка Силаса больше не работает.');
       if (c.world.location !== 'market')
         throw new Error('За правом собственности обратитесь к Силасу на рынке. Цена: 200 монет.');
+      if (!npcsAt(c).includes('silas'))
+        throw new Error('Договор должен заверить Силас. Найдите его в лавке в рабочее время.');
       if (c.world.flags.ownsTavern) throw new Error('Старая таверна уже принадлежит вам.');
       if (c.hero.gold < 200)
         throw new Error('Старая таверна стоит 200 монет. Возвращайтесь, когда соберёте сумму.');
@@ -602,5 +684,5 @@ function repeatDialogue(c: Campaign, id: string) {
       '«В лесу есть пещера. Янтарь в ней помнит солнце, которого мы не видели».',
     ],
   };
-  return lines[id]?.[Math.floor(c.world.tick / 5) % 2] ?? 'Собеседник внимательно слушает.';
+  return lines[id]?.[Math.floor(c.world.tick / 5) % 2] ?? NPCS[id].greeting;
 }

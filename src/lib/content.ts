@@ -273,7 +273,7 @@ export const NPCS: Record<string, Npc> = {
       '«Деревня не пустая. Просто жители выходят только после дождя. Не следуй за огоньками».',
   },
 };
-export const LOCATIONS: Record<LocationId, Location> = {
+export const LOCATIONS: Record<string, Location> = {
   tavern: {
     id: 'tavern',
     name: '«Последний уголёк»',
@@ -575,7 +575,7 @@ export const NPC_ALIASES: Record<string, string[]> = {
   vesna: ['весн', 'сестр', 'жриц'],
   oren: ['орен', 'проводник'],
 };
-export const LOCATION_ALIASES: Record<LocationId, string[]> = {
+export const LOCATION_ALIASES: Record<string, string[]> = {
   tavern: ['таверн', 'угол', 'трактир'],
   square: ['площад', 'город', 'вейр'],
   market: ['рынок', 'рынк', 'ряды', 'рынке'],
@@ -586,3 +586,230 @@ export const LOCATION_ALIASES: Record<LocationId, string[]> = {
   crypt: ['крипт', 'подземел'],
   cave: ['пещер', 'расщелин'],
 };
+
+// Connected expansion districts retain the original nine locations and identifiers.
+Object.assign(LOCATIONS, {
+  docks: {
+    id: 'docks',
+    name: 'Соляная пристань',
+    subtitle: 'Вейр · Устье реки',
+    description:
+      'Мешки с мукой мокнут под брезентом. Докеры спорят не о короле, а о том, кто оплатит испорченный груз. На весах Силаса опять не хватает одной гири.',
+    weather: 'Морской ветер',
+    danger: 1,
+    x: 86,
+    y: 78,
+    exits: ['market', 'causeway'],
+    npcs: ['tala'],
+    objects: [],
+    suggestions: ['Осмотреть объекты', 'Узнать слухи', 'Нанять проводника'],
+  },
+  barracks: {
+    id: 'barracks',
+    name: 'Двор наёмных копий',
+    subtitle: 'Вейр · Восточная стена',
+    description:
+      'Кто-то чинит сапоги, кто-то — чужую репутацию. На доске расценок зачёркнуто слово «героизм». Рядом аккуратно приписано: «обсуждается отдельно».',
+    weather: 'За стеной стих дождь',
+    danger: 1,
+    x: 78,
+    y: 35,
+    exits: ['square', 'causeway'],
+    npcs: ['jasen'],
+    objects: [],
+    suggestions: ['Нанять Ясеня', 'Осмотреть объекты', 'Узнать слухи'],
+  },
+  archive: {
+    id: 'archive',
+    name: 'Дом городских мер',
+    subtitle: 'Вейр · Писчий переулок',
+    description:
+      'Здесь хранят долговые расписки, карты мостов и жалобы на петуха градоначальника. Писарь Дина сортирует бумаги по степени опасности для владельца.',
+    weather: 'Сухо, пахнет чернилами',
+    danger: 0,
+    x: 64,
+    y: 20,
+    exits: ['temple', 'square'],
+    npcs: ['dina'],
+    objects: [],
+    suggestions: ['Исследовать реестр', 'Изготовить подложную грамоту', 'Узнать слухи'],
+  },
+  causeway: {
+    id: 'causeway',
+    name: 'Каменная гать',
+    subtitle: 'Пригород · Дорога соли',
+    description:
+      'Мост соединяет город с полями. Стражник считает телеги, а не пассажиров. Новые доски поверх старых проломов пахнут смолой; под ними шумит вода.',
+    weather: 'Ветер с низин',
+    danger: 2,
+    x: 77,
+    y: 88,
+    exits: ['docks', 'barracks', 'farm', 'quarry'],
+    npcs: [],
+    objects: [],
+    suggestions: ['Осмотреть мост', 'Искать новый путь', 'Подготовить ловушку'],
+  },
+  farm: {
+    id: 'farm',
+    name: 'Поля Невысохшего ручья',
+    subtitle: 'Южное пограничье',
+    description:
+      'Овёс лёг от ветра. У мельницы ждут две телеги, но ни один возчик не хочет ехать первым. Местная беда измеряется мешками зерна, а не предзнаменованиями.',
+    weather: 'Низкие облака',
+    danger: 1,
+    x: 58,
+    y: 91,
+    exits: ['causeway', 'village'],
+    npcs: [],
+    objects: [],
+    suggestions: ['Искать новый путь', 'Осмотреть объекты', 'Узнать слухи'],
+  },
+  quarry: {
+    id: 'quarry',
+    name: 'Сланцевый уступ',
+    subtitle: 'Пограничье · Старый карьер',
+    description:
+      'Из среза скалы торчит рельс. Шахтёры ушли после того, как обнаружили кладку по ту сторону цельного камня. В брошенной будке всё ещё кипит остывший чай.',
+    weather: 'Холодный сквозняк',
+    danger: 3,
+    x: 10,
+    y: 70,
+    exits: ['causeway', 'fortress'],
+    npcs: [],
+    objects: [],
+    suggestions: ['Искать новый путь', 'Осмотреть объекты', 'Подготовить ловушку'],
+  },
+} satisfies Record<string, Location>);
+for (const [from, to] of [
+  ['market', 'docks'],
+  ['square', 'barracks'],
+  ['temple', 'archive'],
+  ['square', 'archive'],
+  ['village', 'farm'],
+  ['fortress', 'quarry'],
+] as const) {
+  if (!LOCATIONS[from].exits.includes(to)) LOCATIONS[from].exits.push(to);
+}
+Object.assign(NPCS, {
+  jasen: {
+    id: 'jasen',
+    name: 'Ясень Рун',
+    role: 'Наёмник без знамени',
+    location: 'barracks',
+    portrait: 0,
+    description:
+      'Говорит коротко. Считает шаги и выходы. За другого человека может умереть, но не бесплатно.',
+    greeting:
+      '«Десять монет за день. Восемь — если не придётся носить твои вещи. Шутка. Всё равно десять».',
+  },
+  dina: {
+    id: 'dina',
+    name: 'Дина Рез',
+    role: 'Городская писчица',
+    location: 'archive',
+    portrait: 3,
+    description:
+      'Сухой юмор, точные формулировки. Ненавидит, когда документы считают менее опасными, чем ножи.',
+    greeting:
+      '«За заверенную копию — три монеты. За правду — обычно дороже. Что именно вы хотите доказать?»',
+  },
+  tala: {
+    id: 'tala',
+    name: 'Тала Солёная',
+    role: 'Старшая докеров',
+    location: 'docks',
+    portrait: 5,
+    description:
+      'Обращается ко всем на ты. За людей отвечает всерьёз; шутки использует, чтобы не показать усталость.',
+    greeting:
+      '«Если ищешь приключений — возьми вон тот мешок. Сорок фунтов чистого приключения. Сможешь договориться с двором — будет работа получше».',
+  },
+});
+Object.assign(NPC_ALIASES, {
+  jasen: ['ясен', 'наёмник', 'наемник'],
+  dina: ['диной', 'дина', 'дину', 'писч', 'писар'],
+  tala: ['талой', 'тала', 'талу', 'докер'],
+});
+Object.assign(LOCATION_ALIASES, {
+  docks: ['пристан', 'порт', 'доки'],
+  barracks: ['казарм', 'копий', 'двор наем'],
+  archive: ['архив', 'писч', 'городских мер'],
+  causeway: ['гать', 'дорог', 'мост'],
+  farm: ['пол[яе]', 'поля', 'мельниц'],
+  quarry: ['карьер', 'уступ'],
+});
+Object.assign(ITEMS, {
+  tools: {
+    id: 'tools',
+    name: 'Набор умельца',
+    type: 'tool',
+    icon: 'key',
+    price: 22,
+    weight: 1,
+    rarity: 'uncommon',
+    description: 'Отмычки, тонкая проволока, щипцы. Требуется для замков и обезвреживания ловушек.',
+  },
+  paper: {
+    id: 'paper',
+    name: 'Бумага и чернила',
+    type: 'material',
+    icon: 'scroll',
+    price: 4,
+    weight: 0.1,
+    rarity: 'common',
+    description: 'Одна заготовка для подложного документа. Расходуется при попытке изготовления.',
+  },
+  rope: {
+    id: 'rope',
+    name: 'Крепкая верёвка',
+    type: 'material',
+    icon: 'package',
+    price: 6,
+    weight: 1,
+    description: 'Нужна для ловушек и ремонта переправы. Расходуется на одну работу.',
+  },
+  rations: {
+    id: 'rations',
+    name: 'Дорожные припасы',
+    type: 'material',
+    icon: 'food',
+    price: 5,
+    weight: 1,
+    description: 'Запас еды для похода или основания небольшого лагеря.',
+  },
+  rapier: {
+    id: 'rapier',
+    name: 'Шпага Медного союза',
+    type: 'weapon',
+    icon: 'sword',
+    price: 48,
+    weight: 2,
+    damage: 8,
+    rarity: 'uncommon',
+    description: 'Сбалансированное оружие. Урон 1к8 + ловкость.',
+  },
+  mantle: {
+    id: 'mantle',
+    name: 'Плащ дорожного дозорного',
+    type: 'armor',
+    icon: 'shield',
+    price: 42,
+    weight: 3,
+    ac: 13,
+    rarity: 'uncommon',
+    description: 'Плотная кожа под непромокаемой тканью. Броня 13 + ловкость (до 2).',
+  },
+});
+NPCS.bor = {
+  id: 'bor',
+  name: 'Бор Седьмой',
+  role: 'Страж гати',
+  location: 'causeway',
+  portrait: 0,
+  description:
+    'Называет себя седьмым Бором в семье. Мечтает о работе без ночных караулов, спорит о правилах досмотра.',
+  greeting:
+    '«Пошлина законная. Откуда закон? Из города. Почему печати нет? Промокла. Дальше вопросы будут платными».',
+};
+LOCATIONS.causeway.npcs.push('bor');
+NPC_ALIASES.bor = ['бора', 'бору', 'бором', 'страж', 'охран'];

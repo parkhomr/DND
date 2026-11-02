@@ -6028,3 +6028,971 @@ kbd {
     font-size: 8px;
   }
 }
+/* Living World expansion: retain the established pine, brass and candlelight palette. */
+.living-page {
+  max-width: 1100px;
+}
+.calendar-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  min-width: 80px;
+  height: 92px;
+  background: radial-gradient(ellipse, #8b80451a, transparent);
+  color: var(--gold);
+}
+.calendar-seal b {
+  font: 25px var(--serif);
+}
+.calendar-seal > span {
+  font-size: 8px;
+  color: var(--muted);
+}
+.living-tabs {
+  display: flex;
+  gap: 21px;
+  border-bottom: 1px solid var(--line);
+  margin: 24px 0;
+  overflow-x: auto;
+}
+.living-tabs > button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  padding: 0 0 13px;
+  font-size: 10px;
+  color: var(--muted);
+  border-bottom: 1px solid transparent;
+}
+.living-tabs > button.active {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.living-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-bottom: 20px;
+}
+.living-location > svg {
+  margin-top: 7px;
+  color: var(--gold);
+}
+.living-location h2 {
+  font-size: 29px;
+}
+.living-location p {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 7px;
+}
+.preparation-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+}
+.preparation-bar > .eyebrow {
+  width: 100%;
+  font-size: 7px;
+  color: #a89d71;
+  margin-bottom: 3px;
+}
+.preparation-bar > button,
+.object-actions > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  background: #26342055;
+  border: 1px solid var(--line);
+  font-size: 10px;
+  color: #bcc5a8;
+  border-radius: 3px;
+}
+.preparation-bar small {
+  font-size: 7px;
+  color: var(--muted);
+}
+.preparation-bar > button:hover:not(:disabled),
+.object-actions > button:hover:not(:disabled) {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.living-conditions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 15px 0;
+}
+.living-conditions > span {
+  font-size: 8px;
+  padding: 7px 10px;
+  border: 1px solid #9ca86c55;
+  color: #bec7a3;
+  background: #3b452a33;
+  border-radius: 3px;
+}
+.scene-object-grid,
+.business-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.object-card {
+  padding: 19px;
+  border: 1px solid var(--line);
+  background: linear-gradient(145deg, #26311f66, #14201644);
+  border-radius: 4px;
+}
+.object-card > svg {
+  color: var(--gold);
+  margin-bottom: 15px;
+}
+.object-title {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.object-title > svg {
+  color: #b6ad79;
+}
+.object-title > svg:last-child {
+  margin-left: auto;
+  color: #85956e;
+}
+.object-title h3 {
+  font-size: 23px;
+  line-height: 1.1;
+}
+.object-title small {
+  display: block;
+  font-size: 8px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.object-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 17px;
+}
+.object-actions > button {
+  font-size: 8px;
+  padding: 8px 10px;
+}
+.revealed-clue {
+  font: italic 18px/1.6 var(--serif);
+  border-top: 1px solid var(--line);
+  margin-top: 17px;
+  padding-top: 14px;
+  color: #c0c4a6;
+}
+.destroyed-object {
+  filter: saturate(0.4);
+}
+.plan-queue {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #b3a36b70;
+  border-radius: 4px;
+  background: linear-gradient(120deg, #64603425, #26331e44);
+  margin-bottom: 15px;
+  animation: fade-in 0.25s;
+}
+.plan-symbol {
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 40px;
+  border-right: 1px solid var(--line);
+  padding-right: 12px;
+  box-sizing: content-box;
+}
+.plan-queue > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.plan-queue .eyebrow {
+  font-size: 6px;
+  letter-spacing: 1.1px;
+  color: #a79e70;
+}
+.plan-queue strong {
+  display: block;
+  font: 22px var(--serif);
+  margin-top: 4px;
+  color: #d1cfb0;
+  line-height: 1.1;
+}
+.plan-queue p {
+  font-size: 9px;
+  color: #8f9e7c;
+  margin-top: 6px;
+  line-height: 1.6;
+}
+.plan-queue .button {
+  font-size: 8px;
+  min-height: 34px;
+  padding: 9px 11px;
+  gap: 6px;
+}
+.plan-queue > .text-button {
+  font-size: 8px;
+}
+.adventure-board {
+  margin-bottom: 30px;
+}
+.adventure-board > .section-heading h2 {
+  font-size: 28px;
+}
+.adventure-board > .section-heading > .button {
+  font-size: 9px;
+  padding: 8px 10px;
+}
+.rumor-empty {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 23px;
+  background: radial-gradient(ellipse at top, #66723b18, transparent);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: #a69e70;
+}
+.rumor-empty p {
+  font: 18px/1.7 var(--serif);
+  color: #9ba58a;
+}
+.adventure-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.adventure-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: linear-gradient(150deg, #26311d70, #17211760);
+}
+.adventure-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 7px;
+  letter-spacing: 0.6px;
+  color: #ad9e6c;
+}
+.adventure-meta > span:last-child {
+  color: #8d9b77;
+}
+.adventure-card h3 {
+  font-size: 28px;
+  margin-top: 14px;
+  line-height: 1.1;
+  color: #d1d0b4;
+}
+.adventure-card > p {
+  font-size: 10px;
+  line-height: 1.9;
+  color: #8e9e7c;
+  margin-top: 13px;
+}
+.adventure-next {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  margin-top: 15px;
+  font-size: 9px;
+  color: #b6b990;
+  line-height: 1.8;
+}
+.adventure-next > svg {
+  color: #adab74;
+  margin-top: 3px;
+}
+.adventure-progress {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 18px;
+}
+.adventure-progress > span {
+  width: 19px;
+  height: 19px;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 7px;
+  color: #768a65;
+  flex-shrink: 0;
+}
+.adventure-progress > span.current {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.adventure-progress > span.complete {
+  color: #a9bb81;
+  border-color: #9bad6166;
+  background: #5d713126;
+}
+.adventure-progress small {
+  font-size: 7px;
+  line-height: 1.6;
+  color: #8e9e77;
+  margin-left: 6px;
+}
+.adventure-buttons {
+  display: flex;
+  gap: 7px;
+  margin-top: 15px;
+}
+.adventure-buttons .button {
+  font-size: 9px;
+  min-height: 33px;
+  padding: 9px 13px;
+}
+.adventure-card.completed {
+  border-color: #82995566;
+}
+.adventure-card.failed,
+.adventure-card.abandoned {
+  opacity: 0.6;
+}
+.people-grid,
+.faction-living-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.living-npc {
+  padding: 21px;
+  border: 1px solid var(--line);
+  background: #26341d33;
+  border-radius: 4px;
+}
+.npc-person {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.npc-person > .portrait {
+  width: 67px;
+  height: 86px;
+  flex-shrink: 0;
+  border: 1px solid var(--line-bright);
+  border-radius: 3px;
+}
+.npc-person h2 {
+  font-size: 27px;
+  line-height: 1;
+}
+.npc-person small {
+  display: block;
+  font-size: 8px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.npc-person p {
+  font: 16px/1.55 var(--serif);
+  color: #a6ae8f;
+  margin-top: 12px;
+}
+.npc-meters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 22px;
+}
+.npc-meters span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 7px;
+  color: #8c9d79;
+  margin-bottom: 8px;
+}
+.npc-meters b {
+  font-size: 9px;
+  color: #c2c7a1;
+  font-weight: 500;
+}
+.npc-meters i {
+  height: 3px;
+  display: block;
+  background: #50613733;
+}
+.npc-meters em {
+  display: block;
+  height: 100%;
+  background: #929c61;
+  transition: width 0.4s;
+}
+.npc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 21px;
+}
+.npc-actions .button {
+  font-size: 8px;
+  min-height: 33px;
+  padding: 8px 10px;
+}
+.faction-operation {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: radial-gradient(ellipse at top, #48562925, transparent), #14201555;
+}
+.faction-operation > .eyebrow {
+  font-size: 6px;
+  color: #aba270;
+}
+.faction-operation h2 {
+  font-size: 29px;
+  margin-top: 9px;
+}
+.faction-operation > p {
+  font: 18px/1.6 var(--serif);
+  color: #9aa786;
+  margin-top: 12px;
+}
+.faction-resources {
+  display: flex;
+  gap: 17px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 15px 0;
+  margin-top: 17px;
+}
+.faction-resources > span {
+  font-size: 9px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #b3ba95;
+}
+.faction-operation p.faction-conflict {
+  font:
+    9px/1.9 'Manrope',
+    sans-serif;
+  color: #7e956b;
+}
+.faction-operation > small {
+  display: block;
+  margin-top: 12px;
+  font-size: 7px;
+  color: #a5a46e;
+}
+.economy-summary {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  padding: 23px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  margin-bottom: 24px;
+  background: #a69e500c;
+}
+.economy-summary > svg {
+  color: var(--gold);
+}
+.economy-summary h2 {
+  font-size: 32px;
+}
+.economy-summary p {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.business-grid .object-card > h2 {
+  font-size: 28px;
+}
+.business-grid .object-card > p {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.business-ledger {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+.business-ledger > h2 {
+  font-size: 29px;
+}
+.business-ledger p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+  color: #a4b18c;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.business-ledger p > span {
+  font-size: 8px;
+  color: #7e946b;
+  margin-left: auto;
+}
+.provider-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 17px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  font-size: 8px;
+  color: #93a27c;
+}
+.scene-object-strip {
+  position: absolute;
+  top: 63px;
+  left: 18px;
+  right: 75px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  z-index: 4;
+}
+.scene-object-strip > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #101c15ce;
+  border: 1px solid #b2a06b60;
+  backdrop-filter: blur(7px);
+  padding: 6px 8px;
+  font-size: 7px;
+  color: #d1c79f;
+  border-radius: 3px;
+}
+.scene-object-strip > button.opened {
+  color: #a9bd8a;
+  border-color: #879c5866;
+}
+.scene-object-strip > button.ruined {
+  color: #b9927b;
+  text-decoration: line-through;
+}
+.talent-section {
+  margin-top: 28px;
+  padding-top: 23px;
+  border-top: 1px solid var(--line);
+}
+.talent-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+}
+.talent-grid > button {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 15px 12px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #29361c33;
+  opacity: 0.65;
+}
+.talent-grid > button:not(:disabled) {
+  opacity: 1;
+  border-color: #b1a16877;
+}
+.talent-grid > button > svg {
+  color: #aca778;
+}
+.talent-grid b {
+  font: 20px var(--serif);
+  color: #c8ccae;
+  font-weight: 500;
+}
+.talent-grid span {
+  font-size: 8px;
+  line-height: 1.8;
+  color: #8ca178;
+}
+.talent-grid small {
+  font-size: 7px;
+  color: var(--gold);
+}
+.talent-grid .chosen {
+  opacity: 1;
+  border-color: #a0ad6866;
+  background: #57673622;
+}
+.new-abilities {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.ability-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #90a56b55;
+  background: #47652a1a;
+  padding: 10px 14px;
+  border-radius: 3px;
+  color: #b7c79d;
+  font-size: 9px;
+  text-align: left;
+}
+.ability-button small {
+  display: block;
+  font-size: 6px;
+  color: #7c9469;
+  margin-top: 5px;
+}
+.tile.hazard-fire {
+  box-shadow: inset 0 0 14px #d9833455;
+  background: #68482877;
+}
+.hazard-icon {
+  color: #dba76b;
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  opacity: 0.8;
+}
+.enemy-condition {
+  display: block;
+  color: #acb984 !important;
+  font-size: 6px !important;
+  margin-top: 3px;
+}
+.game-header .main-nav {
+  gap: 22px;
+}
+.game-header .main-nav button {
+  white-space: nowrap;
+}
+@media (max-width: 1240px) {
+  .living-tabs {
+    gap: 15px;
+  }
+  .living-tabs > button {
+    font-size: 9px;
+    gap: 6px;
+  }
+  .scene-object-grid,
+  .people-grid,
+  .faction-living-grid,
+  .business-grid,
+  .adventure-grid {
+    grid-template-columns: 1fr;
+  }
+  .living-tabs > button svg {
+    width: 14px;
+  }
+  .plan-queue {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .plan-queue > div:nth-child(2) {
+    min-width: calc(100% - 55px);
+  }
+  .plan-queue .button {
+    margin-left: 44px;
+  }
+  .talent-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .game-header .main-nav {
+    gap: 14px;
+  }
+  .tool-group {
+    gap: 12px;
+  }
+  .tool-group > button {
+    font-size: 8px;
+  }
+  .tool-group kbd {
+    display: none;
+  }
+  .action-area .plan-queue strong {
+    font-size: 18px;
+  }
+  .action-area .plan-queue p {
+    font-size: 8px;
+  }
+  .action-area .plan-queue {
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .action-area .plan-queue > div:nth-child(2) {
+    min-width: 0;
+  }
+  .action-area .plan-queue .button {
+    margin-left: 0;
+  }
+  .action-area .plan-queue .plan-symbol {
+    display: none;
+  }
+  .action-area .plan-queue .eyebrow {
+    font-size: 5px;
+  }
+  .action-area .plan-queue .button {
+    font-size: 7px;
+    padding: 8px;
+  }
+}
+@media (max-width: 820px) {
+  .game-header .main-nav {
+    gap: 14px;
+  }
+  .game-header .main-nav button {
+    font-size: 8px;
+    gap: 6px;
+  }
+  .scene-object-strip {
+    left: 13px;
+    top: 53px;
+  }
+  .scene-object-strip > button {
+    font-size: 6px;
+    padding: 5px 6px;
+  }
+  .new-abilities {
+    margin-bottom: 9px;
+  }
+  .ability-button {
+    padding: 8px 11px;
+  }
+}
+@media (max-width: 600px) {
+  .living-page .page-heading h1 {
+    font-size: 38px;
+  }
+  .calendar-seal {
+    min-width: 63px;
+    height: 80px;
+  }
+  .calendar-seal b {
+    font-size: 23px;
+  }
+  .calendar-seal span {
+    font-size: 7px;
+  }
+  .living-tabs {
+    gap: 18px;
+    margin: 22px 0;
+  }
+  .living-tabs > button {
+    font-size: 9px;
+    gap: 6px;
+  }
+  .living-tabs > button svg {
+    width: 14px;
+  }
+  .object-card {
+    padding: 18px;
+  }
+  .object-title h3 {
+    font-size: 25px;
+  }
+  .object-title small {
+    font-size: 9px;
+  }
+  .object-actions > button {
+    font-size: 9px;
+    padding: 9px 11px;
+    min-height: 35px;
+  }
+  .preparation-bar {
+    gap: 7px;
+  }
+  .preparation-bar > button {
+    font-size: 9px;
+    padding: 9px 10px;
+  }
+  .preparation-bar small {
+    font-size: 6px;
+  }
+  .living-location p {
+    font-size: 10px;
+  }
+  .plan-queue {
+    padding: 13px;
+  }
+  .plan-queue strong {
+    font-size: 23px;
+  }
+  .plan-queue p {
+    font-size: 9px;
+  }
+  .plan-queue .button {
+    margin-left: 44px;
+    font-size: 9px;
+  }
+  .action-area .plan-queue {
+    flex-wrap: wrap;
+    padding: 9px 11px;
+    gap: 6px;
+  }
+  .action-area .plan-queue > div:nth-child(2) {
+    min-width: calc(100% - 70px);
+  }
+  .action-area .plan-queue strong {
+    font-size: 19px;
+  }
+  .action-area .plan-queue p {
+    font-size: 8px;
+  }
+  .action-area .plan-queue > .button {
+    font-size: 8px;
+    min-height: 30px;
+    padding: 7px 10px;
+  }
+  .action-area .plan-queue > .text-button {
+    font-size: 7px;
+    margin-left: 5px;
+  }
+  .action-area .plan-queue .eyebrow {
+    font-size: 5px;
+    letter-spacing: 0.7px;
+  }
+  .adventure-board > .section-heading {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .adventure-board > .section-heading h2 {
+    font-size: 26px;
+  }
+  .adventure-board > .section-heading .button {
+    font-size: 8px;
+    white-space: nowrap;
+    padding: 7px 4px;
+  }
+  .adventure-meta {
+    font-size: 8px;
+  }
+  .adventure-card {
+    padding: 19px;
+  }
+  .adventure-card h3 {
+    font-size: 31px;
+  }
+  .adventure-card > p {
+    font-size: 11px;
+  }
+  .adventure-next {
+    font-size: 10px;
+  }
+  .adventure-progress small {
+    font-size: 8px;
+  }
+  .adventure-buttons .button {
+    font-size: 10px;
+  }
+  .living-npc {
+    padding: 19px;
+  }
+  .npc-person h2 {
+    font-size: 28px;
+  }
+  .npc-person small {
+    font-size: 9px;
+  }
+  .npc-person p {
+    font-size: 18px;
+  }
+  .npc-meters span {
+    font-size: 8px;
+  }
+  .npc-actions .button {
+    font-size: 9px;
+  }
+  .faction-operation h2 {
+    font-size: 31px;
+  }
+  .faction-resources > span {
+    font-size: 10px;
+  }
+  .faction-operation p.faction-conflict {
+    font-size: 10px;
+  }
+  .economy-summary {
+    padding: 19px;
+    gap: 13px;
+  }
+  .economy-summary p {
+    font-size: 10px;
+  }
+  .business-ledger p {
+    font-size: 10px;
+    flex-wrap: wrap;
+  }
+  .business-ledger p > span {
+    font-size: 8px;
+    margin-left: 25px;
+    width: 100%;
+  }
+  .scene-object-strip {
+    top: 48px;
+    left: 12px;
+    right: 55px;
+    gap: 5px;
+  }
+  .scene-object-strip > button {
+    font-size: 5px;
+    padding: 4px 6px;
+    max-width: 150px;
+  }
+  .scene-object-strip > button > svg {
+    width: 10px;
+  }
+  .new-abilities {
+    gap: 6px;
+    margin-bottom: 9px;
+  }
+  .ability-button {
+    padding: 7px 9px;
+    font-size: 8px;
+    gap: 6px;
+  }
+  .ability-button small {
+    font-size: 5px;
+  }
+  .ability-button > svg {
+    width: 13px;
+  }
+  .tool-group {
+    gap: 17px;
+  }
+  .game-header .brand {
+    font-size: 18px;
+  }
+  .talent-grid b {
+    font-size: 23px;
+  }
+  .talent-grid span {
+    font-size: 9px;
+  }
+  .talent-grid > button {
+    padding: 16px;
+  }
+  .talent-grid small {
+    font-size: 8px;
+  }
+  .provider-usage {
+    font-size: 9px;
+  }
+}

@@ -1,5 +1,11 @@
 import type { LocationId } from '../lib/types';
-export function SceneArt({ location }: { location: LocationId }) {
+export function SceneArt({
+  location,
+  bridgeBroken = false,
+}: {
+  location: LocationId;
+  bridgeBroken?: boolean;
+}) {
   if (location === 'tavern') return <div className="scene-art tavern-art" />;
   if (location === 'forest') return <div className="scene-art forest-art" />;
   const underground = ['crypt', 'cave'].includes(location);
@@ -244,6 +250,76 @@ export function SceneArt({ location }: { location: LocationId }) {
             </>
           )}
         </>
+      )}
+      {location === 'causeway' && (
+        <g data-bridge-state={bridgeBroken ? 'broken' : 'intact'}>
+          <path d="M0 470Q300 450 500 490T1000 450V700H0Z" fill="#143438" />
+          {Array.from({ length: 18 }, (_, i) => (
+            <path
+              key={i}
+              d={`M${(i * 97) % 900} ${500 + ((i * 23) % 190)}h${45 + (i % 3) * 25}`}
+              stroke="#668f86"
+              strokeOpacity=".2"
+            />
+          ))}
+          <path
+            d="M80 510 200 420H780L960 520 930 560 780 455H210L110 555Z"
+            fill="#4a4e3c"
+            stroke="#9b9c76"
+            strokeWidth="2"
+          />
+          {[160, 330, 660, 840].map((x) => (
+            <g key={x}>
+              <path d={`M${x} 480v-100h12v110Z`} fill="#555846" />
+              <circle cx={x + 6} cy="385" r="50" fill="url(#glow)" opacity=".35" />
+              <rect x={x - 1} y="366" width="15" height="24" rx="2" fill="#b19154" />
+              <path d={`M${x + 6} 355v34`} stroke="#e9c97d" />
+            </g>
+          ))}
+          <path
+            d="M155 398Q480 320 850 395M160 416Q480 350 846 415"
+            fill="none"
+            stroke="#817e56"
+            strokeWidth="4"
+          />
+          {bridgeBroken ? (
+            <>
+              <path d="M420 414 580 424 620 530 397 535Z" fill="#15383b" />
+              <path
+                d="m398 470 17-56m164 10 35 77m-183 0-25 45m164-26 27 37"
+                stroke="#897651"
+                strokeWidth="5"
+              />
+              <path d="m430 450 35 100m60-96 18 80" stroke="#5e654d" strokeWidth="4" />
+            </>
+          ) : (
+            Array.from({ length: 18 }, (_, i) => (
+              <path
+                key={i}
+                d={`M${200 + i * 33} 425l-8 35`}
+                stroke="#aaa17c"
+                strokeOpacity=".5"
+                strokeWidth="3"
+              />
+            ))
+          )}
+        </g>
+      )}
+      {location === 'docks' && (
+        <g>
+          <path d="M0 480H1000V700H0Z" fill="#143236" />
+          <path
+            d="M100 530h650v48H100ZM340 480v180h36V480"
+            fill="#4a4934"
+            stroke="#817756"
+            strokeWidth="2"
+          />
+          <path d="M660 530q100 100 260-10Z" fill="#252d27" stroke="#8c8561" strokeWidth="3" />
+          <path d="M790 530V260l115 170H800" fill="#45564f" stroke="#9aa38b" strokeWidth="2" />
+          {[130, 210, 460, 540].map((x) => (
+            <rect key={x} x={x} y="490" width="42" height="40" fill="#5b5036" stroke="#97815a" />
+          ))}
+        </g>
       )}
       <g filter="url(#mist)" opacity=".22">
         <ellipse cx="250" cy="490" rx="450" ry="35" fill="#9cb9af" />

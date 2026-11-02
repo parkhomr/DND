@@ -1,6 +1,16 @@
+import { locationFor, npcsAt } from '../lib/world';
+import { AdventureBoard } from './LivingView';
+import { TALENTS } from '../lib/abilities';
 import { useEffect, useState } from 'react';
 import { CLASSES, ITEMS, LOCATIONS } from '../lib/content';
-import type { Attribute, Intent, ProviderStatus, PublicCampaign, View } from '../lib/types';
+import type {
+  Attribute,
+  Command,
+  Intent,
+  ProviderStatus,
+  PublicCampaign,
+  View,
+} from '../lib/types';
 import { modifier, ru, signed } from '../lib/i18n';
 import { api, post } from '../lib/api';
 import { Icon } from './Icons';
@@ -48,11 +58,41 @@ export function SettingsView({
   preferences,
   onPreferences,
   provider,
+  onProvider,
 }: {
+  onProvider?: (p: ProviderStatus) => void;
   preferences: Preferences;
   onPreferences: (p: Preferences) => void;
   provider: ProviderStatus;
 }) {
+  const [diagnostics, setDiagnostics] = useState<{
+    usage: {
+      calls: number;
+      inputTokens: number;
+      outputTokens: number;
+      estimatedUsd: number | null;
+    };
+  } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [healthError, setHealthError] = useState('');
+  useEffect(() => {
+    api<typeof diagnostics>('/diagnostics')
+      .then(setDiagnostics)
+      .catch(() => {});
+  }, []);
+  async function checkHealth() {
+    setChecking(true);
+    setHealthError('');
+    try {
+      const r = await post<{ provider: ProviderStatus }>('/provider/health', {});
+      onProvider?.(r.provider);
+      setDiagnostics(await api('/diagnostics'));
+    } catch (e) {
+      setHealthError((e as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  }
   const change = (key: keyof Preferences, value: boolean | number) =>
     onPreferences({ ...preferences, [key]: value });
   return (
@@ -116,8 +156,41 @@ export function SettingsView({
         </h2>
         <div className="provider-card">
           <span className="live-dot" />
-          <b>{provider.mode === 'demo' ? 'Авторская симуляция' : 'Подключён ИИ-мастер'}</b>
+          <b>
+            {provider.mode === 'demo'
+              ? 'Авторская симуляция'
+              : provider.state === 'connected'
+                ? 'ИИ отвечает'
+                : provider.state === 'unavailable'
+                  ? 'ИИ временно недоступен'
+                  : 'ИИ настроен · не проверен'}
+          </b>
           <p>{provider.description}</p>
+          {provider.mode === 'openai' && (
+            <button className="button" disabled={checking} onClick={() => void checkHealth()}>
+              <Icon
+                name={checking ? 'loading' : 'check'}
+                className={checking ? 'spin' : ''}
+                size={15}
+              />
+              Проверить соединение
+            </button>
+          )}
+          {healthError && <p role="alert">{healthError}</p>}
+          {diagnostics && (
+            <div className="provider-usage">
+              <span>Запросов: {diagnostics.usage.calls}</span>
+              <span>
+                Токенов: {diagnostics.usage.inputTokens} вход / {diagnostics.usage.outputTokens}{' '}
+                выход
+              </span>
+              <span>
+                {diagnostics.usage.estimatedUsd === null
+                  ? 'Оценка стоимости: тариф не задан'
+                  : `Оценка расходов: $${diagnostics.usage.estimatedUsd.toFixed(5)}`}
+              </span>
+            </div>
+          )}
           {provider.mode === 'demo' && (
             <small>
               Подключение ИИ настраивается владельцем игры на сервере. Ключи не вводятся в браузере.
@@ -197,7 +270,9 @@ export function CampaignView({
   busy,
   onLoaded,
   onError,
+  onCommand,
 }: {
+  onCommand: (c: Command) => void;
   view: View;
   campaign: PublicCampaign;
   onAction: (i: Intent) => void;
@@ -223,7 +298,7 @@ export function CampaignView({
           onTravel={(id) => onAction({ kind: 'travel', target: id, detail: '' })}
         />
         <div className="map-location-cards">
-          {LOCATIONS[campaign.world.location].exits.map((id) => (
+          {locationFor(campaign).exits.map((id) => (
             <button
               disabled={busy || !!campaign.combat}
               key={id}
@@ -231,8 +306,8 @@ export function CampaignView({
             >
               <Icon name="compass" />
               <div>
-                <b>{LOCATIONS[id].name}</b>
-                <small>{LOCATIONS[id].subtitle} · 15 минут</small>
+                <b>{locationFor(campaign, id).name}</b>
+                <small>{locationFor(campaign, id).subtitle} · 15 минут</small>
               </div>
               <Icon name={id === 'crypt' && !h.inventory.key ? 'lock' : 'arrow'} />
             </button>
@@ -242,7 +317,11 @@ export function CampaignView({
     );
   if (view === 'inventory') {
     const items = Object.entries(h.inventory).filter(
-      ([id, n]) => n > 0 && (filter === 'all' || ITEMS[id].type === filter),
+      ([id, n]) =>
+        n > 0 &&
+        (filter === 'all' ||
+          ITEMS[id].type === filter ||
+          (filter === 'material' && ITEMS[id].type === 'tool')),
     );
     const item = selected ? ITEMS[selected] : null;
     const weight = Object.entries(h.inventory).reduce(
@@ -278,6 +357,7 @@ export function CampaignView({
             ['weapon', 'Оружие'],
             ['armor', 'Доспехи'],
             ['consumable', 'Расходуемое'],
+            ['material', 'Материалы'],
             ['quest', 'Важное'],
             ['trinket', 'Редкости'],
           ].map(([id, label]) => (
@@ -397,6 +477,7 @@ export function CampaignView({
         </div>
         {!campaign.world.destroyed.includes(campaign.world.location) &&
           campaign.world.npcs[market ? 'silas' : 'mara'].alive &&
+          npcsAt(campaign).includes(market ? 'silas' : 'mara') &&
           (market || campaign.world.location === 'tavern') && (
             <section className="shop-section">
               <div className="section-heading">
@@ -412,7 +493,12 @@ export function CampaignView({
                   )
                   .map(([id, count]) => {
                     const it = ITEMS[id];
-                    const price = it.price + (id === 'bread' && campaign.world.flags.tax ? 2 : 0);
+                    const price =
+                      it.price +
+                      (id === 'bread' && campaign.world.flags.tax ? 2 : 0) +
+                      (['bread', 'rations', 'rope'].includes(id)
+                        ? (campaign.world.living?.market.disruption ?? 0) * 2
+                        : 0);
                     return (
                       <button
                         key={id}
@@ -517,6 +603,32 @@ export function CampaignView({
             </div>
           </div>
         </div>
+        <section className="talent-section">
+          <div className="section-heading">
+            <h2>Привычки героя</h2>
+            <small>Свободных выборов: {campaign.world.living?.talentPoints ?? 0}</small>
+          </div>
+          <div className="talent-grid">
+            {Object.entries(TALENTS).map(([id, t]) => (
+              <button
+                className={campaign.world.living?.talents.includes(id) ? 'chosen' : ''}
+                disabled={
+                  busy ||
+                  !campaign.world.living?.talentPoints ||
+                  campaign.world.living?.talents.includes(id) ||
+                  !!campaign.combat
+                }
+                key={id}
+                onClick={() => onCommand({ type: 'talent', id })}
+              >
+                <Icon name={t.icon} />
+                <b>{t.name}</b>
+                <span>{t.description}</span>
+                {campaign.world.living?.talents.includes(id) && <small>Выбрано</small>}
+              </button>
+            ))}
+          </div>
+        </section>
         <section className="faction-section">
           <h2>Ваше имя в Вейре</h2>
           <p className="muted">
@@ -566,6 +678,7 @@ export function CampaignView({
           description="Обещания можно нарушить. Истории можно оставить незаконченными. Мир пойдёт дальше."
           icon="book"
         />
+        <AdventureBoard campaign={campaign} onCommand={onCommand} busy={busy} />
         <div className="journal-layout">
           <section>
             <div className="section-heading">
@@ -624,7 +737,7 @@ export function CampaignView({
               {campaign.world.visited.map((id) => (
                 <span key={id}>
                   <Icon name="compass" size={14} />
-                  {LOCATIONS[id].name}
+                  {locationFor(campaign, id).name}
                 </span>
               ))}
             </div>
@@ -862,7 +975,8 @@ function CampaignList({
           <div>
             <h3>{c.name}</h3>
             <p>
-              {CLASSES[c.classId].name} · уровень {c.level} · {LOCATIONS[c.location].name}
+              {CLASSES[c.classId].name} · уровень {c.level} ·{' '}
+              {LOCATIONS[c.location]?.name ?? 'Открытые земли'}
             </p>
           </div>
           {c.id === current ? (

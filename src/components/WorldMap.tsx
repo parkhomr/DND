@@ -1,3 +1,4 @@
+import { allLocations, locationFor } from '../lib/world';
 import { LOCATIONS } from '../lib/content';
 import type { LocationId, PublicCampaign } from '../lib/types';
 import { Icon } from './Icons';
@@ -10,7 +11,8 @@ export function WorldMap({
   onTravel: (id: LocationId) => void;
   busy: boolean;
 }) {
-  const here = LOCATIONS[campaign.world.location];
+  const here = locationFor(campaign);
+  const locations = Object.values(allLocations(campaign)).map((l) => locationFor(campaign, l.id));
   return (
     <div className="world-map">
       <svg viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
@@ -58,10 +60,10 @@ export function WorldMap({
             strokeOpacity=".25"
           />
         ))}
-        {Object.values(LOCATIONS).flatMap((l) =>
+        {locations.flatMap((l) =>
           l.exits.map((id) => {
             if (l.id > id) return null;
-            const to = LOCATIONS[id];
+            const to = locationFor(campaign, id);
             return (
               <path
                 key={l.id + id}
@@ -117,7 +119,7 @@ export function WorldMap({
           С
         </text>
       </svg>
-      {Object.values(LOCATIONS).map((l) => {
+      {locations.map((l) => {
         const current = l.id === here.id;
         const accessible = here.exits.includes(l.id);
         const hidden =
@@ -137,7 +139,7 @@ export function WorldMap({
                 ? 'Вы здесь'
                 : accessible
                   ? 'Отправиться'
-                  : `Нет прямой дороги. Ближайшие пути: ${l.exits.map((x) => LOCATIONS[x].name).join(', ')}`
+                  : `Нет прямой дороги. Ближайшие пути: ${l.exits.map((x) => locationFor(campaign, x).name).join(', ')}`
             }
           >
             <span>

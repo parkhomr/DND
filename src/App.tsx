@@ -1,3 +1,5 @@
+import { locationFor, npcsAt, knownObjects } from './lib/world';
+import { LivingView } from './components/LivingView';
 import { useCallback, useEffect, useState } from 'react';
 import { MainMenu } from './components/MainMenu';
 import { CharacterCreator } from './components/CharacterCreator';
@@ -171,6 +173,9 @@ export function App() {
         command: cmd,
       });
       setCampaign(c);
+      void api<{ provider: ProviderStatus }>('/status')
+        .then((s) => setProvider(s.provider))
+        .catch(() => {});
       soundscape.play(
         cmd.type === 'roll'
           ? 'roll'
@@ -196,7 +201,7 @@ export function App() {
     setView(v);
     setMobilePanel('world');
   }
-  const location = campaign ? LOCATIONS[campaign.world.location] : null;
+  const location = campaign ? locationFor(campaign) : null;
   return (
     <>
       <a className="skip-link" href="#main-content">
@@ -238,6 +243,7 @@ export function App() {
             preferences={preferences}
             onPreferences={setPreferences}
             provider={provider}
+            onProvider={setProvider}
           />
         </div>
       ) : campaign && location ? (
@@ -257,10 +263,10 @@ export function App() {
               </span>
             </button>
             <nav className="main-nav" aria-label="Главная навигация">
-              {(['play', 'map', 'journal'] as View[]).map((v, i) => (
+              {(['play', 'map', 'journal', 'world'] as View[]).map((v, i) => (
                 <button key={v} className={view === v ? 'active' : ''} onClick={() => openView(v)}>
-                  <Icon name={['compass', 'map', 'book'][i]} size={16} />
-                  {['Приключение', 'Карта мира', 'Дневник'][i]}
+                  <Icon name={['compass', 'map', 'book', 'leaf'][i]} size={16} />
+                  {['Приключение', 'Карта мира', 'Дневник', 'Живой мир'][i]}
                   {v === 'journal' && campaign.world.quests.some((q) => q.status === 'active') && (
                     <i className="nav-dot" />
                   )}
@@ -276,7 +282,13 @@ export function App() {
                 className={`mode-badge ${provider.mode === 'openai' ? 'ai' : ''}`}
                 title={provider.description}
               >
-                {provider.mode === 'demo' ? 'СИМУЛЯЦИЯ' : 'ИИ-МАСТЕР'}
+                {provider.mode === 'demo'
+                  ? 'СИМУЛЯЦИЯ'
+                  : provider.state === 'connected'
+                    ? 'ИИ · НА СВЯЗИ'
+                    : provider.state === 'unavailable'
+                      ? 'ИИ · ПАУЗА'
+                      : 'ИИ · НАСТРОЕН'}
               </span>
               <button
                 aria-label={preferences.sound ? 'Выключить звук' : 'Включить звук'}
@@ -325,13 +337,35 @@ export function App() {
                   </button>
                 </div>
                 {campaign.combat ? (
-                  <CombatBoard campaign={campaign} busy={busy} onAction={action} />
+                  <CombatBoard
+                    campaign={campaign}
+                    busy={busy}
+                    onAction={action}
+                    onCommand={(c) => void command(c)}
+                  />
                 ) : (
                   <section
                     className={`scene-container ${campaign.world.destroyed.includes(location.id) ? 'destroyed' : ''}`}
                     aria-label={location.name}
                   >
-                    <SceneArt location={location.id} />
+                    <SceneArt
+                      bridgeBroken={campaign.world.living?.objects['causeway:bridge']?.destroyed}
+                      location={
+                        location.id.startsWith('site:')
+                          ? location.subtitle.includes('Подзем')
+                            ? 'cave'
+                            : location.subtitle.includes('Лесная')
+                              ? 'forest'
+                              : 'fortress'
+                          : location.id === 'quarry'
+                            ? 'cave'
+                            : location.id === 'farm'
+                              ? 'forest'
+                              : location.id === 'archive'
+                                ? 'temple'
+                                : location.id
+                      }
+                    />
                     <div className="scene-grain" />
                     <div className="scene-shade" />
                     <div className="scene-top">
@@ -358,7 +392,7 @@ export function App() {
                     {!campaign.world.destroyed.includes(location.id) &&
                       location.objects
                         .filter(
-                          (o) => !campaign.world.npcs[o.id] || campaign.world.npcs[o.id].alive,
+                          (o) => !campaign.world.npcs[o.id] || npcsAt(campaign).includes(o.id),
                         )
                         .map((o) => (
                           <button
@@ -378,6 +412,42 @@ export function App() {
                             </span>
                           </button>
                         ))}
+                    <div className="scene-object-strip">
+                      {knownObjects(campaign)
+                        .slice(0, 2)
+                        .map((o) => (
+                          <button
+                            key={o.id}
+                            className={o.destroyed ? 'ruined' : o.opened ? 'opened' : ''}
+                            onClick={() => openView('world')}
+                            title="Открыть взаимодействия с объектами"
+                          >
+                            <Icon
+                              name={
+                                o.destroyed
+                                  ? 'close'
+                                  : o.opened || o.used
+                                    ? 'check'
+                                    : o.locked
+                                      ? 'lock'
+                                      : 'search'
+                              }
+                              size={12}
+                            />
+                            {o.label}
+                          </button>
+                        ))}
+                      {location.objects.length === 0 &&
+                        npcsAt(campaign).map((id) => (
+                          <button
+                            key={id}
+                            onClick={() => action({ kind: 'talk', target: id, detail: '' })}
+                          >
+                            <Icon name="talk" size={13} />
+                            {campaign.world.living?.npcs[id].occupation}
+                          </button>
+                        ))}
+                    </div>
                     {preferences.particles && (
                       <div
                         className={`scene-particles ${location.id === 'tavern' ? 'warm' : 'cold'}`}
@@ -434,15 +504,19 @@ export function App() {
                   </button>
                   <span className="eyebrow">{ru.nav[view]}</span>
                 </div>
-                {view === 'settings' ? (
+                {view === 'world' ? (
+                  <LivingView campaign={campaign} busy={busy} onCommand={(c) => void command(c)} />
+                ) : view === 'settings' ? (
                   <SettingsView
                     preferences={preferences}
                     onPreferences={setPreferences}
                     provider={provider}
+                    onProvider={setProvider}
                   />
                 ) : (
                   <CampaignView
                     view={view}
+                    onCommand={(c) => void command(c)}
                     campaign={campaign}
                     busy={busy}
                     onAction={action}

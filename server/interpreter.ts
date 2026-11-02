@@ -1,3 +1,5 @@
+import { ABILITIES } from '../src/lib/abilities';
+import { locationFor, npcsAt, allLocations, knownObjects } from '../src/lib/world';
 import { ITEMS, LOCATION_ALIASES, LOCATIONS, NPCS, NPC_ALIASES } from '../src/lib/content';
 import type { Campaign, Intent, IntentKind } from '../src/lib/types';
 export const intent = (kind: IntentKind, target = '', detail = ''): Intent => ({
@@ -7,11 +9,30 @@ export const intent = (kind: IntentKind, target = '', detail = ''): Intent => ({
 });
 export function interpretDemo(text: string, c: Campaign): Intent {
   const t = text.toLocaleLowerCase('ru').replaceAll('ё', 'е');
+  if (c.combat) {
+    const ability = Object.entries(ABILITIES).find(
+      ([, a]) =>
+        a.classId === c.hero.classId &&
+        a.name
+          .toLowerCase()
+          .split(' ')
+          .filter((w) => w.length >= 3)
+          .every((w) => t.includes(w.slice(0, 3))),
+    );
+    if (ability)
+      return intent(
+        'ability',
+        ability[0],
+        c.combat.enemies.find((e) => e.hp > 0 && t.includes(e.name.toLowerCase().split(' ')[0]))
+          ?.id ??
+          c.combat.enemies.find((e) => e.hp > 0)?.id ??
+          '',
+      );
+  }
   const referencedNpc = Object.entries(NPC_ALIASES).find(([, names]) =>
     names.some((n) => t.includes(n)),
   )?.[0];
-  const npc =
-    referencedNpc ?? LOCATIONS[c.world.location].npcs.find((id) => c.world.npcs[id].alive) ?? '';
+  const npc = referencedNpc ?? npcsAt(c)[0] ?? '';
   const location =
     Object.entries(LOCATION_ALIASES).find(([, names]) => names.some((n) => t.includes(n)))?.[0] ??
     '';
@@ -29,6 +50,7 @@ export function interpretDemo(text: string, c: Campaign): Intent {
         : /хлеб|ед[уыа]|поесть/.test(t)
           ? 'bread'
           : '');
+  if (/расслед.*убий|убий.*расслед/.test(t)) return intent('improvise', '', text);
   if (/куп.*(дом|таверн|здани)|откр.*таверн/.test(t)) return intent('property', 'tavern', text);
   if (/подж|сжеч|сжиг|пожар/.test(t)) return intent('burn', c.world.location, text);
   if (/укра|крад|обокр|вору|карман|ограб/.test(t)) return intent('steal', npc, text);
@@ -70,27 +92,48 @@ export function interpretDemo(text: string, c: Campaign): Intent {
 export function visibleContext(c: Campaign) {
   return {
     hero: c.hero,
-    scene: { ...LOCATIONS[c.world.location], description: undefined },
+    scene: { ...locationFor(c), npcs: npcsAt(c), objects: undefined },
+    objects: knownObjects(c)
+      .sort((a, b) => Number(a.used) - Number(b.used))
+      .slice(0, 7)
+      .map((o) => ({
+        id: o.id,
+        label: o.label,
+        kind: o.kind,
+        locked: o.locked,
+        opened: o.opened,
+        destroyed: o.destroyed,
+        owner: o.owner,
+        price: o.price,
+      })),
+    activePlan: c.world.living?.pending,
+    adventures: c.world.living?.adventures.filter((a) => ['offered', 'active'].includes(a.status)),
+    contracts: npcsAt(c).map((id) => ({
+      id,
+      hireable: ['jasen', 'oren'].includes(id),
+      wage: c.world.living?.npcs[id].wage,
+    })),
     time: c.world.tick,
-    worldFacts: c.world.facts.slice(-15),
-    summary: c.summary,
-    recentEvents: c.events.slice(-10),
+    worldFacts: c.world.facts.slice(-6),
+    summary: c.summary.slice(-1000),
+    recentEvents: c.events.slice(-4).map((e) => ({ ...e, text: e.text.slice(0, 280) })),
     quests: c.world.quests,
+    abilities: Object.entries(ABILITIES)
+      .filter(([, a]) => a.classId === c.hero.classId)
+      .map(([id, a]) => ({ id, ...a })),
     combat: c.combat
       ? { round: c.combat.round, player: c.combat.player, enemies: c.combat.enemies }
       : null,
-    npcs: LOCATIONS[c.world.location].npcs
-      .filter((id) => c.world.npcs[id].alive)
-      .map((id) => ({
-        id,
-        name: NPCS[id].name,
-        description: NPCS[id].description,
-        relationship: c.world.npcs[id].relationship,
-        memories: c.world.npcs[id].memories,
-      })),
-    allowedLocations: LOCATIONS[c.world.location].exits.map((id) => ({
+    npcs: npcsAt(c).map((id) => ({
       id,
-      name: LOCATIONS[id].name,
+      name: NPCS[id].name,
+      description: NPCS[id].description,
+      relationship: c.world.npcs[id].relationship,
+      memories: c.world.npcs[id].memories.slice(-4).map((m) => m.slice(0, 200)),
+    })),
+    allowedLocations: locationFor(c).exits.map((id) => ({
+      id,
+      name: locationFor(c, id).name,
     })),
     items: Object.values(ITEMS).map(({ id, name }) => ({ id, name })),
   };

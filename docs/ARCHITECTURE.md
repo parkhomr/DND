@@ -1,62 +1,63 @@
 # Architecture
 
-## Runtime
+## Runtime and modules
 
-A local TypeScript modular monolith: Vite + React 19 client, Express 5 API, Node's built-in SQLite. Strict TypeScript, Zod at the external boundary. No external database or AI dependency is necessary for play. A production build is served by Express; development uses Vite's API proxy.
+The existing local modular monolith remains: strict TypeScript, React 19/Vite, Express 5, Zod and Node SQLite. Production serves the built interface from Express. No new runtime dependency was required for the update.
 
-## Modules
-
-| Module                  | Responsibility                                                                            |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| `src/lib/types.ts`      | Shared domain and public-view types                                                       |
-| `src/lib/content.ts`    | Player-visible Russian world content, items, archetypes, location graph                   |
-| `src/lib/i18n.ts`       | Central Russian UI vocabulary and display helpers                                         |
-| `src/components/`       | Menu, creator, exploration art, map, chronicle, tactical board, full secondary views      |
-| `server/schemas.ts`     | Strict validated character, command and intent input schemas                              |
-| `server/rules.ts`       | Character creation, crypto dice, checks, saving throws, XP, world time, agendas, memories |
-| `server/combat.ts`      | Tactical layout, pathfinding, line of sight, initiative, turns, enemies, rewards, defeat  |
-| `server/engine.ts`      | Allowlisted authoritative command handlers                                                |
-| `server/interpreter.ts` | Offline intention parsing and compact model context selection                             |
-| `server/ai.ts`          | Provider interface, demo provider, strict OpenAI Responses adapter                        |
-| `server/store.ts`       | SQLite ownership, atomic updates, snapshots, optimistic versions, request deduplication   |
-| `server/app.ts`         | API, session cookies, origin validation, rate limits, provider orchestration              |
+| Module                                   | Responsibility                                                                           |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/lib/types.ts`, `living-types.ts`    | Original domain plus plans, objects, NPC simulation, adventures, properties and factions |
+| `src/lib/content.ts`, `abilities.ts`     | Public Russian world, items, ability/talent catalogues                                   |
+| `src/lib/world.ts`                       | Resolve authored/generated locations, live geography, NPC presence and known objects     |
+| `src/components/LivingView.tsx`          | World tabs, adventure board and unfinished-plan controls                                 |
+| `server/plan-schema.ts`, `schemas.ts`    | Strict external inputs, discriminated primitives, shared AI JSON schema                  |
+| `server/actions.ts`                      | Plan preconditions, resource reservation, staged checks and allowlisted effects          |
+| `server/demo-plans.ts`, `interpreter.ts` | Offline plan recipes, original intent parsing, bounded model contexts                    |
+| `server/living-world.ts`                 | Server-only NPC lore, hydration, site/adventure templates, schedules and economy         |
+| `server/rules.ts`                        | Crypto dice, checks, XP, game time, original agendas and witness memory                  |
+| `server/combat.ts`, `abilities.ts`       | Tactical movement/LoS, enemy turns, statuses, hazards, abilities and talents             |
+| `server/engine.ts`                       | Dispatch plans, original commands and structured combat actions                          |
+| `server/ai.ts`                           | Optional Responses adapter, health, retries, schema validation and usage meters          |
+| `server/store.ts`                        | SQLite owner isolation, backups, migrations, transactions, projections and accounting    |
+| `server/app.ts`                          | HTTP validation, session cookies, origin/rate checks, action locks and orchestration     |
 
 ## Action lifecycle
 
-1. Read and validate input. Resolve session ownership before returning state or sending context to a provider.
-2. Read the current campaign. While one action for this campaign is resolving, reject another with 409. Snapshot loads also respect this lock.
-3. Interpret text with the configured adapter, or use a structured UI command. AI interpretation failures fall back to demo interpretation with a visible notice.
-4. Begin an immediate SQLite transaction. Check the request ID first to handle retries without duplicate purchases or dice. Reject a stale version.
-5. Run exactly one allowlisted handler. Server code selects required resources, difficulty, dice, hit/miss, damage, item ownership and consequences. Model outputs have no SQL, code, shell or database access.
-6. Advance game time and process crossed scheduled events once; update factions and property income. Condense old narrative into a bounded summary while retaining critical facts separately.
-7. Atomically write the aggregate and processed request ID. Roll back everything if any check fails.
-8. Optionally request NPC dialogue or nonmaterial improvisation prose from the model. Commit prose separately only after mechanics have committed. Prose failure never rolls back or repeats the action.
-9. Return a player-visible projection. NPC private memories and future schedule records are omitted. The cave tile map is exposed only after visiting it.
+1. Validate request and session ownership. Reject concurrent actions and stale versions; recognize processed request IDs before a paid interpretation request.
+2. For text, ask the provider for a composable plan or explicit constraint. Ordinary supported commands can use the original intent path. Provider failures use the offline plan adapter/parser with a visible notice.
+3. Begin an immediate SQLite transaction and repeat version/idempotency checks. Validate the current stage against actual state. A maximum of one skill check supports concrete consequences on the matching target; checks alone cannot grant unspecified effects.
+4. Reserve the sum of all costs before rolling. Resolve only this stage: checks, finite transfers, objects, conditions, relationships, hiring, property, factions, adventures, travel, notes or combat. Geographic transitions require their own stage. The model never supplies DCs, random results, executable code or database updates.
+5. Consume attempt materials, apply validated successful effects, or retain the failed stage for a later attempt. Three failed attempts end the plan; cancellation keeps past changes. Advance time and process deterministic schedules.
+6. Assert resource/equipment invariants and atomically write campaign plus processed request ID. Any exception rolls back related state.
+7. Optional dialogue prose is grounded in committed events and stored separately. Prose failure cannot repeat a roll or reverse mechanics. Provider spend is recorded separately from save snapshots, including attempts made before a mechanical rejection.
+8. Return a public projection with secrets, NPC possessions/knowledge, pending rumors, hidden clues/loot and unvisited generated layouts removed.
 
-## Memory boundaries
+## Simulation and causality
 
-The engine owns full campaign state. The player view includes witnessed history, discovered facts, known quests and public relationship scores. The interpretation model receives the current scene, the player's state, recent witnessed events, a compact summary, recent facts and only NPCs in the current scene.
+`World.living` is an additive schema-2 aggregate. It stores generated geography/layouts, object IDs and mutations, NPC state, faction resources/operations, persistent adventure phases, properties, temporary conditions and plan progress. Original world flags, quests and combat remain intact.
 
-The NPC dialogue model receives a narrower payload: the particular NPC's description, local scene, that NPC's own memories/relationship, the current player utterance, and the authoritative dialogue result. It does not receive the campaign summary, remote facts or other NPC memories. A theft or fire is recorded only for NPCs present at the scene. Explicitly authored secret revelations happen through validated interactions; secrets are not shipped as a shared content field.
+Large time advances run in slices of at most 60 game minutes. Hourly routines update presence; faction operations run every six hours; opportunities/property revenue use two-hour intervals; wages and leases use daily deadlines. No wall-clock worker or per-NPC model polling runs while the game is idle. Income and faction/trade production are explicit server-authored sources; transfers, payouts, theft and gifts use finite owners rather than fabricated balances.
 
-Summary compaction is deterministic and retains recent system outcomes. This is not a full semantic retrieval/vector-memory system.
+Generated sites are seeded from campaign identity, origin and generation index. Their connected exits, layout, biome, caches and camps persist. Destroying a bridge removes both travel directions. Opening a passage adds a persistent connection; no fresh illustration is generated per action.
 
-## Determinism and randomness
+Adventures store premise, participants, location, evidence, target, phase, attempts, payer, reward, deadline and solution. Choice of template reacts to original quest flags and wanted level; witnessed deaths can become investigation variants after delayed news reaches the archive. Progress requires the stored clue and a relevant present target/location. Rewards leave an actual faction treasury once. This is a finite authored structure library with shared resolution tags, not arbitrary model-authored quest logic.
 
-Offline intent matching, world schedules, transactions and seeded tile generation are deterministic. Actual game dice use `crypto.randomInt` and are intentionally unpredictable. Tests inject deterministic random functions. A natural 20/1 guarantees combat hit/miss; ability checks and saving throws compare totals without automatic critical success/failure. Critical hits roll an extra damage die; this is an adapted SRD-inspired system.
+## Knowledge boundaries
 
-The cave's stored tile layout is generated from the campaign ID; combat layouts in other locations derive from campaign ID plus location. Corridors guarantee connected spawn lanes. Movement uses a breadth-first path and counts traversable cells, not a client-supplied distance. Spell attacks validate range and wall visibility.
+Private lore lives in the server module. NPC dialogue gets that person's memories, goals, voice, local knowledge and committed dialogue outcome; it receives no global summary or other NPC's private memories. Crime memories go to actual living witnesses. Witnessed public news is queued for city delivery after 120 minutes; remote woodland residents do not acquire it automatically. This is a small explicit rumor network, not a general social-knowledge graph.
 
-## Persistence and concurrency scope
+Interpretation gets a pruned player-visible scene/context, known targets, nearby objects, available abilities and adventure/plan information. User text and supplied context remain untrusted. Notes record statements in the chronicle and cannot create mechanical world facts. Narrative language and numeric-claim checks are conservative heuristics; semantic consistency is not guaranteed by schema validation.
 
-SQLite uses WAL, foreign keys and a busy timeout. Sessions own campaigns. Each campaign is a versioned JSON aggregate so related changes are atomic. Named saves are immutable snapshots restored into the same campaign with a new monotonically increasing version. Processed command IDs make replayed POSTs idempotent.
+## Persistence and upgrade safety
 
-The process-local busy lock covers AI requests; optimistic versions provide the second guard at commit time. This is designed for **one server process**. Distributed/multi-process concurrency requires database-backed leases and a different authorization model before multiplayer.
+SQLite uses WAL, foreign keys and a busy timeout. Each campaign is a versioned JSON aggregate; named saves are independent snapshots. Request IDs are unique per campaign. Session cookies are HttpOnly and SameSite strict; campaign ownership is checked on every read/action/save. A process-local lock covers interpretation through mechanical/prose completion. Production randomness is crypto-based; test injection has no HTTP or environment switch.
 
-## Localization
+A legacy disk database with campaigns and no `living_migrations` table is backed up with `VACUUM INTO` before metadata tables are added. `ensureLiving` hydrates missing state without resetting existing hero/world values. Old raw snapshots are not mass rewritten. Loads hydrate them and increment the current version. `ai_usage` is owner/campaign scoped and deliberately outside snapshots, so loading a bookmark cannot rewind spend.
 
-All authored gameplay content is Russian. Common UI vocabulary is centralized in `i18n.ts`; world content is data in `content.ts`. Several component labels and authored server responses remain inline Russian. A second locale requires extracting those strings into complete locale catalogs; localization is structured for extension, not fully externalized.
+This model supports one local server process. It has no distributed action lease, account recovery, internet authentication, general schema migration framework or save import. See the multiplayer plan before expanding deployment scope.
 
-## Provider contract
+## Provider behavior
 
-OpenAI is called only from `server/ai.ts` through the Responses API with strict JSON-schema output and `store: false`. Zod validates parsed data again. The adapter has a 25-second timeout per request and configurable model ID. The production key is not sent to the browser. Mock adapter tests verify the wire contract and malformed/error paths; live-model correctness remains unverified without credentials.
+The server uses Responses with strict JSON schema and `store: false`, validates returned JSON again with Zod, and exposes only safe status codes. A configured key starts in `configured`; valid structured output establishes `connected`; validation/HTTP/timeout errors set `unavailable`. Explicit health checks use an owner-specific accounting trace and a 60-second cooldown.
+
+Timeout: default 12s, bounded 1–20s. Retry: one for 429/5xx, none for authentication, timeout or schema errors. Input cap: 20k characters; output caps: 2,200 plan tokens, 900 intent/prose tokens, 64 health tokens. Reported usage persists; optional custom rates yield estimates. There is no live-provider acceptance evidence yet.

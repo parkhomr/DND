@@ -4,13 +4,21 @@ import { randomUUID } from 'node:crypto';
 import { resolve as pathResolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { Store, publicState } from './store';
+import type { ActionPlan } from '../src/lib/living-types';
+import type { PlanConstraint } from './ai';
 import type { Intent } from '../src/lib/types';
+import type { Random } from './rules';
 import { createCampaign, event } from './rules';
 import { resolve } from './engine';
 import { characterSchema, commandSchema } from './schemas';
 import { createProvider, OpenAIProvider, type AIProvider } from './ai';
 import { interpretDemo } from './interpreter';
-export function createApp(store: Store, provider: AIProvider = createProvider()) {
+import { demoPlan } from './demo-plans';
+export function createApp(
+  store: Store,
+  provider: AIProvider = createProvider(),
+  options: { rng?: Random } = {},
+) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '12kb' }));
@@ -64,6 +72,36 @@ export function createApp(store: Store, provider: AIProvider = createProvider())
     next();
   });
   const busy = new Set<string>();
+  const healthNext = new Map<string, number>();
+  app.get('/api/diagnostics', (_req, res) =>
+    res.json({
+      provider: provider.status,
+      usage: store.usage(res.locals.owner),
+      contextCharacterLimit: 20000,
+    }),
+  );
+  app.post('/api/provider/health', async (req, res) => {
+    z.object({}).strict().parse(req.body);
+    const owner = res.locals.owner as string;
+    if ((healthNext.get(owner) ?? 0) > Date.now()) {
+      res.status(429).json({ error: 'Повторная проверка доступна через минуту.' });
+      return;
+    }
+    healthNext.set(owner, Date.now() + 60000);
+    const healthTrace = `health:${owner}`;
+    const before = provider.usageFor?.(healthTrace);
+    const status = provider.health ? await provider.health(healthTrace) : provider.status;
+    const after = provider.usageFor?.(healthTrace);
+    if (before && after)
+      store.recordUsage(owner, '_health', {
+        calls: after.calls - before.calls,
+        inputTokens: after.inputTokens - before.inputTokens,
+        outputTokens: after.outputTokens - before.outputTokens,
+        estimatedUsd:
+          after.estimatedUsd === null ? null : after.estimatedUsd - (before.estimatedUsd ?? 0),
+      });
+    res.json({ provider: status });
+  });
   app.get('/api/status', (_req, res) =>
     res.json({ provider: provider.status, multiplayer: false }),
   );
@@ -88,26 +126,59 @@ export function createApp(store: Store, provider: AIProvider = createProvider())
       res.status(409).json({ error: 'Предыдущее действие ещё разрешается.' });
       return;
     }
+    if (store.processed(owner, id, body.requestId)) {
+      res.json(publicState(before));
+      return;
+    }
+    if (before.version !== body.version) {
+      res
+        .status(409)
+        .json({ error: 'Мир уже изменился. Обновите состояние и повторите действие.' });
+      return;
+    }
     busy.add(id);
+    const usageBefore = provider.usageFor?.(id);
     try {
       let parsed: Intent | undefined;
+      let plan: ActionPlan | PlanConstraint | null = null;
       let fallback = false;
       if (body.command.type === 'text') {
         try {
-          parsed = await provider.interpret(body.command.text, before);
+          plan = provider.plan ? await provider.plan(body.command.text, before) : null;
+          if (!plan) parsed = await provider.interpret(body.command.text, before);
+          if (!plan && parsed?.kind === 'improvise' && provider.status.mode === 'openai')
+            plan = {
+              constraint:
+                'У этого намерения пока нет проверяемого последствия в правилах мира. Произвольный бросок не заменит нужную механику.',
+              alternatives: [
+                'Указать доступный объект и действие',
+                'Составить план переговоров, подготовки или исследования',
+              ],
+            };
         } catch {
-          parsed = interpretDemo(body.command.text, before);
+          plan = demoPlan(body.command.text, before);
+          if (!plan) parsed = interpretDemo(body.command.text, before);
           fallback = true;
         }
       }
       const c = store.transaction(owner, id, body.version, body.requestId, (state) => {
-        resolve(
-          state,
-          body.command,
-          parsed,
-          undefined,
-          provider.status.mode === 'openai' && !fallback,
-        );
+        if (plan && body.command.type === 'text') {
+          event(state, body.command.text, 'action');
+          if ('constraint' in plan)
+            event(
+              state,
+              `Препятствие: ${plan.constraint} Варианты: ${plan.alternatives.join(' · ')}`,
+              'system',
+            );
+          else resolve(state, { type: 'plan', plan }, undefined, options.rng);
+        } else
+          resolve(
+            state,
+            body.command,
+            parsed,
+            options.rng,
+            provider.status.mode === 'openai' && !fallback,
+          );
         if (fallback)
           event(
             state,
@@ -140,6 +211,17 @@ export function createApp(store: Store, provider: AIProvider = createProvider())
       }
       res.json(publicState(c));
     } finally {
+      const usageAfter = provider.usageFor?.(id);
+      if (usageBefore && usageAfter)
+        store.recordUsage(owner, id, {
+          calls: usageAfter.calls - usageBefore.calls,
+          inputTokens: usageAfter.inputTokens - usageBefore.inputTokens,
+          outputTokens: usageAfter.outputTokens - usageBefore.outputTokens,
+          estimatedUsd:
+            usageAfter.estimatedUsd === null
+              ? null
+              : usageAfter.estimatedUsd - (usageBefore.estimatedUsd ?? 0),
+        });
       busy.delete(id);
     }
   });

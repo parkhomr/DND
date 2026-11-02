@@ -1,3 +1,4 @@
+import { ensureLiving } from './living-world';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve as pathResolve } from 'node:path';
@@ -8,6 +9,20 @@ export class Store {
   constructor(path: string) {
     if (path !== ':memory:') mkdirSync(dirname(pathResolve(path)), { recursive: true });
     this.db = new DatabaseSync(path);
+    const old = this.db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='campaigns'")
+      .get();
+    const migrated = this.db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='living_migrations'")
+      .get();
+    if (path !== ':memory:' && old && !migrated) {
+      const backup = pathResolve(path) + '.v1-backup-' + Date.now() + '.sqlite';
+      this.db.prepare('VACUUM INTO ?').run(backup);
+    }
+    this.db
+      .exec(`CREATE TABLE IF NOT EXISTS living_migrations(version INTEGER PRIMARY KEY,created_at TEXT NOT NULL);
+      INSERT OR IGNORE INTO living_migrations VALUES(2,datetime('now'));
+      CREATE TABLE IF NOT EXISTS ai_usage(owner TEXT NOT NULL,campaign TEXT NOT NULL,calls INTEGER NOT NULL DEFAULT 0,input_tokens INTEGER NOT NULL DEFAULT 0,output_tokens INTEGER NOT NULL DEFAULT 0,usd REAL,PRIMARY KEY(owner,campaign));`);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
  CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,created_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS campaigns(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES sessions(id),state TEXT NOT NULL,updated_at TEXT NOT NULL);
@@ -53,7 +68,9 @@ export class Store {
       .prepare('SELECT state FROM campaigns WHERE id=? AND owner=?')
       .get(id, owner) as { state: string } | undefined;
     if (!r) throw new Error('Кампания не найдена или недоступна.');
-    return JSON.parse(r.state) as Campaign;
+    const c = JSON.parse(r.state) as Campaign;
+    ensureLiving(c);
+    return c;
   }
   transaction(
     owner: string,
@@ -72,6 +89,7 @@ export class Store {
       if (c.version !== version)
         throw new Error('Мир уже изменился. Обновите состояние и повторите действие.');
       mutate(c);
+      assertState(c);
       c.version++;
       c.updatedAt = new Date().toISOString();
       this.db
@@ -110,6 +128,7 @@ export class Store {
         .get(saveId, id, owner) as { state: string } | undefined;
       if (!r) throw new Error('Сохранение не найдено.');
       const c = JSON.parse(r.state) as Campaign;
+      ensureLiving(c);
       c.version = current.version + 1;
       c.updatedAt = new Date().toISOString();
       this.db
@@ -122,16 +141,62 @@ export class Store {
       throw e;
     }
   }
+  recordUsage(
+    owner: string,
+    campaign: string,
+    u: { calls: number; inputTokens: number; outputTokens: number; estimatedUsd: number | null },
+  ) {
+    this.db
+      .prepare(
+        'INSERT INTO ai_usage VALUES(?,?,?,?,?,?) ON CONFLICT(owner,campaign) DO UPDATE SET calls=calls+excluded.calls,input_tokens=input_tokens+excluded.input_tokens,output_tokens=output_tokens+excluded.output_tokens,usd=CASE WHEN excluded.usd IS NULL THEN usd ELSE coalesce(usd,0)+excluded.usd END',
+      )
+      .run(owner, campaign, u.calls, u.inputTokens, u.outputTokens, u.estimatedUsd);
+  }
+  usage(owner: string) {
+    return this.db
+      .prepare(
+        'SELECT coalesce(sum(calls),0) as calls,coalesce(sum(input_tokens),0) as inputTokens,coalesce(sum(output_tokens),0) as outputTokens,sum(usd) as estimatedUsd FROM ai_usage WHERE owner=?',
+      )
+      .get(owner);
+  }
+  processed(owner: string, id: string, requestId: string) {
+    this.get(owner, id);
+    return !!this.db
+      .prepare('SELECT id FROM requests WHERE campaign=? AND id=?')
+      .get(id, requestId);
+  }
   close() {
     this.db.close();
   }
 }
 export function publicState(c: Campaign): PublicCampaign {
-  const { scheduled: _, cave, npcs, ...world } = c.world;
+  ensureLiving(c);
+  const { scheduled: _, cave, npcs, living: privateLiving, ...world } = c.world;
+  const living = structuredClone(privateLiving!);
+  living.rumorQueue = [];
+  for (const id of Object.keys(living.layouts))
+    if (!c.world.visited.includes(id as typeof c.world.location)) delete living.layouts[id];
+  for (const n of Object.values(living.npcs)) {
+    n.secret = '';
+    n.inventory = {};
+    n.gold = 0;
+    n.knowledge = [];
+    n.rumors = [];
+  }
+  for (const [id, o] of Object.entries(living.objects)) {
+    if (!o.visible) {
+      delete living.objects[id];
+      continue;
+    }
+    o.loot = {};
+    if (!o.used) o.clue = '';
+  }
+
   return {
     ...c,
     world: {
       ...world,
+      living,
       npcs: Object.fromEntries(
         Object.entries(npcs).map(([id, n]) => [
           id,
@@ -141,4 +206,28 @@ export function publicState(c: Campaign): PublicCampaign {
       ...(c.world.visited.includes('cave') && cave ? { cave } : {}),
     },
   };
+}
+
+function assertState(c: Campaign) {
+  const h = c.hero;
+  if (
+    ![h.gold, h.hp, h.maxHp, h.mana, h.maxMana, h.xp, h.level, c.world.tick].every(
+      Number.isSafeInteger,
+    ) ||
+    h.gold < 0 ||
+    h.hp < 0 ||
+    h.hp > h.maxHp ||
+    h.mana < 0 ||
+    h.mana > h.maxMana
+  )
+    throw new Error('Изменение нарушает правила ресурсов. Действие отменено.');
+  if (Object.values(h.equipment).some((id) => id && !(h.inventory[id] > 0)))
+    throw new Error('Снаряжение должно принадлежать персонажу.');
+  for (const inventory of [
+    h.inventory,
+    c.world.stock,
+    ...Object.values(c.world.living?.npcs ?? {}).map((n) => n.inventory),
+  ])
+    if (Object.values(inventory).some((v) => !Number.isSafeInteger(v) || v < 0))
+      throw new Error('Изменение нарушает правила владения предметами.');
 }

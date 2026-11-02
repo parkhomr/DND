@@ -1,12 +1,15 @@
+import { ABILITIES } from '../lib/abilities';
 import { useState } from 'react';
-import type { Intent, PublicCampaign } from '../lib/types';
+import type { Command, Intent, PublicCampaign } from '../lib/types';
 import { Icon } from './Icons';
 import { Portrait } from './Portrait';
 export function CombatBoard({
   campaign,
   onAction,
   busy,
+  onCommand,
 }: {
+  onCommand: (c: Command) => void;
   campaign: PublicCampaign;
   onAction: (i: Intent) => void;
   busy: boolean;
@@ -37,11 +40,12 @@ export function CombatBoard({
         {b.tiles.map((t) => {
           const hero = b.player.x === t.x && b.player.y === t.y;
           const enemy = b.enemies.find((e) => e.x === t.x && e.y === t.y && e.hp > 0);
+          const hazard = b.hazards?.find((h) => h.x === t.x && h.y === t.y && !h.spent);
           const near = Math.abs(b.player.x - t.x) + Math.abs(b.player.y - t.y) <= 3 && !b.moved;
           return (
             <button
               key={`${t.x},${t.y}`}
-              className={`tile ${t.type} ${hero ? 'hero-tile' : ''} ${enemy ? 'enemy-tile' : ''} ${enemy?.id === selected?.id ? 'selected-target' : ''} ${near && t.type === 'floor' ? 'reachable' : ''}`}
+              className={`tile ${hazard ? 'hazard-' + hazard.type : ''} ${t.type} ${hero ? 'hero-tile' : ''} ${enemy ? 'enemy-tile' : ''} ${enemy?.id === selected?.id ? 'selected-target' : ''} ${near && t.type === 'floor' ? 'reachable' : ''}`}
               title={
                 hero
                   ? campaign.hero.name
@@ -63,6 +67,13 @@ export function CombatBoard({
                   : onAction({ kind: 'move', target: `${t.x},${t.y}`, detail: '' })
               }
             >
+              {hazard && !hero && !enemy && (
+                <Icon
+                  name={hazard.type === 'fire' ? 'fire' : 'key'}
+                  size={14}
+                  className="hazard-icon"
+                />
+              )}
               {hero ? (
                 <>
                   <Portrait index={campaign.hero.portrait} />
@@ -72,7 +83,16 @@ export function CombatBoard({
                 </>
               ) : enemy ? (
                 <>
-                  <Icon name="skull" size={23} />
+                  <Icon
+                    name={
+                      enemy.archetype === 'archer'
+                        ? 'up'
+                        : enemy.archetype === 'hexer'
+                          ? 'wand'
+                          : 'skull'
+                    }
+                    size={23}
+                  />
                   <span className="unit-hp enemy-hp">
                     <i style={{ width: `${(enemy.hp / enemy.maxHp) * 100}%` }} />
                   </span>
@@ -94,7 +114,17 @@ export function CombatBoard({
             onClick={() => setTarget(e.id)}
           >
             <Icon name="skull" size={15} />
-            <span>{e.name}</span>
+            <span>
+              {e.name}
+              {e.conditions
+                ?.filter((s) => s.rounds > 0)
+                .map((s) => (
+                  <small className="enemy-condition" key={s.id}>
+                    {{ rooted: 'Корни', blind: 'Ослеплён', slowed: 'Замедлен' }[s.id as 'rooted']} ·{' '}
+                    {s.rounds}
+                  </small>
+                ))}
+            </span>
             <b>
               {e.hp}
               <small>/{e.maxHp}</small>
@@ -147,6 +177,30 @@ export function CombatBoard({
           <Icon name="foot" />
           Отступить
         </button>
+      </div>
+      <div className="new-abilities">
+        {Object.entries(ABILITIES)
+          .filter(([, a]) => a.classId === campaign.hero.classId)
+          .map(([id, a]) => {
+            const remaining = Math.max(0, (b.cooldowns?.[id] ?? 0) - b.round);
+            return (
+              <button
+                className="ability-button"
+                title={a.description}
+                disabled={busy || campaign.hero.mana < a.cost || remaining > 0}
+                key={id}
+                onClick={() => onCommand({ type: 'ability', id, target: selected?.id ?? '' })}
+              >
+                <Icon name={a.icon} size={16} />
+                <span>
+                  {a.name}
+                  <small>
+                    {remaining ? `Ещё ${remaining} хода` : `${a.cost} маны · ${a.cooldown} хода`}
+                  </small>
+                </span>
+              </button>
+            );
+          })}
       </div>
       <small className="combat-footnote">
         Ближняя атака — с соседней клетки · зелье расходует действие · укрытия блокируют заклинания

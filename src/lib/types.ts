@@ -1,9 +1,25 @@
+import type { ActionPlan, LivingWorld } from './living-types';
 export type Attribute = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
 export type ClassId = 'warrior' | 'rogue' | 'mage' | 'warden';
 export type LocationId =
-  'tavern' | 'square' | 'market' | 'temple' | 'forest' | 'village' | 'fortress' | 'crypt' | 'cave';
+  | 'tavern'
+  | 'square'
+  | 'market'
+  | 'temple'
+  | 'forest'
+  | 'village'
+  | 'fortress'
+  | 'crypt'
+  | 'cave'
+  | 'docks'
+  | 'barracks'
+  | 'archive'
+  | 'causeway'
+  | 'farm'
+  | 'quarry'
+  | `site:${string}`;
 export type View =
-  'play' | 'inventory' | 'character' | 'map' | 'journal' | 'settings' | 'saves' | 'lobby';
+  'play' | 'inventory' | 'character' | 'map' | 'journal' | 'settings' | 'saves' | 'lobby' | 'world';
 export interface Hero {
   name: string;
   ancestry: string;
@@ -57,7 +73,7 @@ export interface Quest {
   id: string;
   title: string;
   description: string;
-  status: 'rumor' | 'active' | 'completed' | 'failed';
+  status: 'rumor' | 'active' | 'completed' | 'failed' | 'abandoned';
   objective: string;
 }
 export interface Tile {
@@ -75,6 +91,8 @@ export interface Enemy {
   y: number;
   damage: number;
   initiative: number;
+  archetype?: 'brute' | 'archer' | 'hexer';
+  conditions?: { id: string; rounds: number }[];
 }
 export interface Combat {
   targetNpc?: string;
@@ -85,8 +103,12 @@ export interface Combat {
   moved: boolean;
   guarded: boolean;
   initiative: Roll;
+  cooldowns?: Record<string, number>;
+  hazards?: { x: number; y: number; type: 'fire' | 'snare'; spent: boolean }[];
+  prepared?: boolean;
 }
 export interface World {
+  living?: LivingWorld;
   tick: number;
   day: number;
   location: LocationId;
@@ -123,11 +145,12 @@ export interface PublicCampaign extends Omit<Campaign, 'world'> {
 export interface Item {
   id: string;
   name: string;
-  type: 'weapon' | 'armor' | 'consumable' | 'quest' | 'trinket';
+  type: 'weapon' | 'armor' | 'consumable' | 'quest' | 'trinket' | 'material' | 'tool';
   icon: string;
   price: number;
   weight: number;
   description: string;
+  rarity?: 'common' | 'uncommon' | 'rare';
   damage?: number;
   ac?: number;
   heal?: number;
@@ -186,17 +209,26 @@ export type IntentKind =
   | 'property'
   | 'join'
   | 'quest'
-  | 'improvise';
+  | 'improvise'
+  | 'ability';
 export interface Intent {
   kind: IntentKind;
   target: string;
   detail: string;
 }
 export type Command =
+  | { type: 'plan'; plan: ActionPlan }
+  | { type: 'continue' }
+  | { type: 'cancelPlan' }
+  | { type: 'ability'; id: string; target: string }
+  | { type: 'talent'; id: string }
   | { type: 'text'; text: string }
   | { type: 'intent'; intent: Intent }
   | { type: 'roll'; sides: number; mode: 'normal' | 'advantage' | 'disadvantage' };
 export interface ProviderStatus {
+  state?: 'demo' | 'configured' | 'connected' | 'unavailable';
+  checkedAt?: string | null;
+  lastError?: string | null;
   mode: 'demo' | 'openai';
   model: string | null;
   description: string;

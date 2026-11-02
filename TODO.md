@@ -21,13 +21,27 @@
 - [x] Rerun the browser suite and inspect final screenshots
 - [x] Record exact final results and stop owned preview processes
 
-## Continuation priorities
+## Living World update — 2026-11-02
 
-1. Configure a real OpenAI key locally and run a provider acceptance pass. Validate response quality, latency, unsupported actions and grounding. Add contract/version fixtures and cost telemetry.
-2. Extend the validated effect/interaction vocabulary: NPC possessions and richer conditions, quest outcomes affected by faction choices, poison tools, negotiations, property upgrades and relationships. Do not allow model-written database state.
-3. Expand content beyond the opening region: more authored events, story-specific tactical encounters and illustrated scenes. Make procedural caves explorable beyond a combat layout.
-4. Extract remaining inline Russian labels into complete locale catalogs; perform a screen-reader/contrast audit and larger device/browser matrix.
-5. Add account-backed sessions and recovery, migrations, save import and database-backed action leases.
-6. Only then add multiplayer: authenticated 1–5 player rooms, independent characters, room authorization, WebSocket synchronization, individual private projections, turns, disconnect/reconnect handling and integration tests. The lobby must continue to identify single-player-only status until these work.
+- [x] Inspect existing architecture, mechanics, UI, persistence and tests
+- [x] Add compatible versioned simulation state and backup existing databases
+- [x] Implement composable, validated action plans with multi-turn execution
+- [x] Add persistent scene objects, clues, generated sites and dynamic adventures
+- [x] Simulate NPC routines/knowledge, faction operations and finite ownership/transfers
+- [x] Extend combat abilities, hazards, enemy tactics and build choices
+- [x] Add provider health, bounded retries, budgets and usage diagnostics
+- [x] Integrate Russian world/plan/encounter UI without replacing existing screens
+- [x] Extend integration/security tests, production build and desktop/mobile browser QA
+- [x] Document verified behavior, migrations and remaining limits
 
-No publication, paid infrastructure or remote hosting was performed.
+Multiplayer remains secondary; preserve reliable single-player and document the networking prerequisites.
+
+## Next priorities
+
+1. Run a live-provider acceptance pass with locally configured credentials: plan quality, Russian dialogue, grounding, unsupported systems, latency and real usage. Mock tests do not establish account/model access.
+2. Deepen the six adventure structures with case-specific evidence, moral outcomes and fewer shared resolution shortcuts. Add authored stories and biome-specific encounters before increasing generation caps.
+3. Extend the small NPC routine/rumor simulation, faction conflict and settlement economy; full identity deception, pursuit, rebellion and city building remain outside the implemented mechanics.
+4. Balance long campaigns and property revenue, broaden tactical scenarios/equipment, and add accessibility, screen-reader and cross-browser coverage.
+5. Add recoverable authentication, import/export saves and database-backed leases. Follow [the multiplayer plan](docs/MULTIPLAYER.md) only after those foundations and private projections are tested.
+
+No public deployment, paid infrastructure or live provider requests were performed for this update.

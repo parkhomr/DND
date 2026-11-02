@@ -1,3 +1,5 @@
+import { locationFor, npcsAt } from '../src/lib/world';
+import { ensureLiving, adventureProgress } from './living-world';
 import type { Campaign, Intent, Tile } from '../src/lib/types';
 import { ITEMS, LOCATIONS, NPCS } from '../src/lib/content';
 import { modifier } from '../src/lib/i18n';
@@ -74,6 +76,7 @@ export function lineOfSight(
 }
 export function startCombat(c: Campaign, rng: Random = secureRandom, targetNpc?: string) {
   if (c.combat) return;
+  ensureLiving(c);
   const loc = c.world.location;
   const hard = ['crypt', 'fortress'].includes(loc);
   const initiative = dice(
@@ -84,9 +87,13 @@ export function startCombat(c: Campaign, rng: Random = secureRandom, targetNpc?:
     'normal',
     rng,
   );
+  const living = ensureLiving(c);
+  if (targetNpc && living.npcs[targetNpc]) living.npcs[targetNpc].hired = false;
   const enemyInit = dice(20, 'Инициатива противника', 1, undefined, 'normal', rng).total;
   c.combat = {
     targetNpc,
+    cooldowns: {},
+    hazards: loc.startsWith('site:') ? [{ x: 6, y: 4, type: 'fire', spent: false }] : [],
     round: 1,
     player: { x: 2, y: 4 },
     enemies: [
@@ -108,12 +115,16 @@ export function startCombat(c: Campaign, rng: Random = secureRandom, targetNpc?:
         y: 4,
         damage: hard ? 6 : 4,
         initiative: enemyInit,
+        archetype: loc === 'causeway' || loc === 'quarry' ? 'archer' : 'brute',
+        conditions: [],
       },
       ...(hard
         ? [
             {
               id: 'enemy-2',
               name: 'Осколок эха',
+              archetype: 'hexer' as const,
+              conditions: [],
               hp: 8,
               maxHp: 8,
               ac: 10,
@@ -125,11 +136,25 @@ export function startCombat(c: Campaign, rng: Random = secureRandom, targetNpc?:
           ]
         : []),
     ],
-    tiles: loc === 'cave' && c.world.cave ? c.world.cave : generateLayout(c.id + loc),
+    tiles:
+      c.world.living?.layouts[loc] ??
+      (loc === 'cave' && c.world.cave ? c.world.cave : generateLayout(c.id + loc)),
     moved: false,
     guarded: false,
     initiative,
   };
+  if (living.conditions.some((s) => s.id === 'prepared' && s.charges > 0)) {
+    const prep = living.conditions.find((s) => s.id === 'prepared')!;
+    prep.charges--;
+    c.combat.enemies[0].hp = Math.max(1, c.combat.enemies[0].hp - 3);
+    c.combat.enemies[0].conditions = [{ id: 'rooted', rounds: 2 }];
+    event(
+      c,
+      'Подготовленная ловушка срабатывает: противник ранен на 3 и задержан на два хода.',
+      'combat',
+    );
+  }
+  if (living.conditions.some((s) => s.id === 'warded')) c.combat.guarded = true;
   event(
     c,
     'Из темноты выступает противник. Выберите клетку для перемещения, затем атакуйте. За ход можно пройти до 3 клеток и выполнить одно действие.',
@@ -154,8 +179,25 @@ function enemyTurn(c: Campaign, rng: Random) {
     );
     if (save.success) c.hero.conditions = c.hero.conditions.filter((s) => s !== 'Испуг');
   }
+  const helper = Object.entries(ensureLiving(c).npcs).find(
+    ([id, n]) => n.hired && c.world.npcs[id].alive && n.location === c.world.location,
+  );
+  if (helper) {
+    const target = combat.enemies.find((e) => e.hp > 0);
+    if (target) {
+      target.hp = Math.max(0, target.hp - 2);
+      event(c, `${NPCS[helper[0]].name} прикрывает вас: 2 урона противнику.`, 'combat');
+      if (finishCombatIfWon(c)) return;
+    }
+  }
   for (const enemy of combat.enemies.filter((e) => e.hp > 0)) {
-    if (distance(enemy, combat.player) > 1) {
+    const rooted = enemy.conditions?.some((s) => s.id === 'rooted' && s.rounds > 0);
+    const slowed = enemy.conditions?.some((s) => s.id === 'slowed' && s.rounds > 0);
+    const ranged =
+      enemy.archetype === 'archer' &&
+      distance(enemy, combat.player) <= 5 &&
+      lineOfSight(combat.tiles, enemy, combat.player);
+    if (!rooted && !ranged && distance(enemy, combat.player) > 1) {
       const p = pathTo(
         combat.tiles,
         enemy,
@@ -163,20 +205,33 @@ function enemyTurn(c: Campaign, rng: Random) {
         combat.enemies.filter((e) => e !== enemy && e.hp > 0),
       );
       if (p) {
-        for (const step of p.slice(0, 2)) {
+        for (const step of p.slice(0, slowed ? 1 : 2)) {
           if (distance(step, combat.player) === 0) break;
           enemy.x = step.x;
           enemy.y = step.y;
         }
       }
     }
-    if (distance(enemy, combat.player) <= 1) {
+    const hazard = combat.hazards?.find((h) => !h.spent && h.x === enemy.x && h.y === enemy.y);
+    if (hazard) {
+      hazard.spent = true;
+      if (hazard.type === 'fire') {
+        enemy.hp = Math.max(0, enemy.hp - 2);
+        event(c, `${enemy.name} получает 2 урона от огня.`, 'combat');
+      } else enemy.conditions = [...(enemy.conditions ?? []), { id: 'rooted', rounds: 2 }];
+      if (finishCombatIfWon(c)) return;
+      if (enemy.hp === 0) continue;
+    }
+    if (ranged || distance(enemy, combat.player) <= 1) {
       const roll = dice(
         20,
         `${enemy.name}: атака`,
         2,
         armorClass(c.hero) + (combat.guarded ? 3 : 0),
-        'normal',
+        enemy.conditions?.some((s) => s.id === 'blind' && s.rounds > 0) ||
+          ensureLiving(c).conditions.some((s) => s.id === 'combat_hidden' && s.charges > 0)
+          ? 'disadvantage'
+          : 'normal',
         rng,
       );
       const hit = roll.kept !== 1 && (roll.kept === 20 || roll.total >= roll.dc!);
@@ -206,11 +261,14 @@ function enemyTurn(c: Campaign, rng: Random) {
       );
       if (!save.success && !c.hero.conditions.includes('Испуг')) c.hero.conditions.push('Испуг');
     } else event(c, `${enemy.name} приближается сквозь тьму.`, 'combat');
+    for (const status of enemy.conditions ?? []) status.rounds--;
+    enemy.conditions = enemy.conditions?.filter((s) => s.rounds > 0);
     if (c.hero.hp === 0) {
       defeat(c);
       return;
     }
   }
+  ensureLiving(c).conditions = ensureLiving(c).conditions.filter((s) => s.id !== 'combat_hidden');
   combat.round++;
   combat.moved = false;
   combat.guarded = false;
@@ -231,14 +289,29 @@ function defeat(c: Campaign) {
 }
 function victory(c: Campaign) {
   const targetNpc = c.combat?.targetNpc;
+  adventureProgress(c, ['combat'], 'encounter');
   c.combat = null;
+  let npcLootGold = 0;
   if (targetNpc) {
+    const body = ensureLiving(c).npcs[targetNpc];
+    npcLootGold = body.gold;
+    body.gold = 0;
+    for (const [id, count] of Object.entries(body.inventory)) if (count > 0) gainItem(c, id, count);
+    body.inventory = {};
     c.world.npcs[targetNpc].alive = false;
-    const fact = `${NPCS[targetNpc].name} погибает от вашей руки. Эту смерть нельзя отменить отдыхом или уходом из сцены.`;
+    const fact = `${NPCS[targetNpc].name} погибает от вашей руки. Этого человека больше не будет на привычном месте.`;
     c.world.facts.push(fact);
+    if (npcsAt(c).some((id) => id !== targetNpc)) {
+      ensureLiving(c).rumorQueue ??= [];
+      ensureLiving(c).rumorQueue!.push({
+        text: fact,
+        origin: c.world.location,
+        at: c.world.tick + 120,
+        delivered: false,
+      });
+    }
     event(c, fact, 'system');
-    if (targetNpc === 'iva' && !c.hero.inventory.key) {
-      gainItem(c, 'key');
+    if (targetNpc === 'iva') {
       c.world.discovered.push('crypt');
       const quest = c.world.quests.find((q) => q.id === 'bell')!;
       if (quest.status !== 'completed') {
@@ -248,13 +321,13 @@ function victory(c: Campaign) {
       }
       event(
         c,
-        'В складках плаща вы находите ключ с чёрной нитью. История колокола не закончилась вместе с её жизнью.',
+        c.hero.inventory.key
+          ? 'Ключ с чёрной нитью у вас. История колокола не закончилась вместе с её жизнью.'
+          : 'Ключа с чёрной нитью среди вещей нет. Его след ещё можно найти.',
         'system',
       );
     }
-    for (const witness of LOCATIONS[c.world.location].npcs.filter(
-      (id) => id !== targetNpc && c.world.npcs[id].alive,
-    )) {
+    for (const witness of npcsAt(c).filter((id) => id !== targetNpc && c.world.npcs[id].alive)) {
       c.world.npcs[witness].memories.push(
         `Преступление: ${c.hero.name} убил ${NPCS[targetNpc].name}.`,
       );
@@ -265,11 +338,11 @@ function victory(c: Campaign) {
   const rewardFlag = targetNpc ? `defeated_${targetNpc}` : `cleared_${c.world.location}`;
   const first = !c.world.flags[rewardFlag];
   c.world.flags[rewardFlag] = true;
-  const reward = first ? 25 : 8;
+  const reward = targetNpc ? npcLootGold : first ? 25 : 8;
   c.hero.gold += reward;
   xp(c, first ? 60 : 15);
   event(c, `Бой окончен. Добыча: ${reward} монет, ${first ? 60 : 15} опыта.`, 'system');
-  if (first) gainItem(c, 'potion');
+  if (first && !targetNpc) gainItem(c, 'potion');
   if (c.world.location === 'crypt' && !c.world.flags.bellSealed) {
     gainItem(c, 'seal');
     c.world.flags.bellSealed = true;
@@ -294,6 +367,15 @@ function victory(c: Campaign) {
 export function combatAction(c: Campaign, intent: Intent, rng: Random = secureRandom) {
   const b = c.combat;
   if (!b) throw new Error('Сейчас нет боя.');
+  if (
+    intent.kind === 'flee' &&
+    ensureLiving(c).conditions.some((s) => s.id === 'hidden' && s.charges > 0)
+  ) {
+    ensureLiving(c).conditions.find((s) => s.id === 'hidden')!.charges--;
+    c.combat = null;
+    event(c, 'Вы уходите по заранее выбранному скрытому пути.', 'combat');
+    return;
+  }
   if (intent.kind === 'move') {
     if (b.moved) throw new Error('Вы уже перемещались. Выполните действие.');
     const parts = intent.target.split(',').map(Number);
@@ -311,6 +393,12 @@ export function combatAction(c: Campaign, intent: Intent, rng: Random = secureRa
     if (!p || p.length > 3 || p.length === 0)
       throw new Error('Можно пройти до 3 свободных клеток за ход.');
     b.player = { x, y };
+    const hazard = b.hazards?.find((h) => !h.spent && h.x === x && h.y === y);
+    if (hazard) {
+      hazard.spent = true;
+      c.hero.hp = Math.max(1, c.hero.hp - 2);
+      event(c, 'Опасная клетка: вы получаете 2 урона.', 'combat');
+    }
     b.moved = true;
     event(c, `Вы перемещаетесь на ${p.length} клеток.`, 'combat');
     return;
@@ -370,11 +458,11 @@ export function combatAction(c: Campaign, intent: Intent, rng: Random = secureRa
     throw new Error('Противник вне дальности или скрыт за стеной.');
   if (spell) c.hero.mana -= 2;
   const weapon = ITEMS[c.hero.equipment.weapon];
-  const stat = spell ? 'int' : weapon.id === 'dagger' ? 'dex' : 'str';
+  const stat = spell ? 'int' : ['dagger', 'rapier'].includes(weapon.id) ? 'dex' : 'str';
   const roll = dice(
     20,
     spell ? 'Огненная искра' : 'Атака',
-    modifier(c.hero.attributes[stat]) + 2,
+    modifier(c.hero.attributes[stat]) + 2 + (ensureLiving(c).talents.includes('precision') ? 1 : 0),
     enemy.ac,
     c.hero.conditions.some((s) => ['Испуг', 'Дым в глазах'].includes(s))
       ? 'disadvantage'
@@ -412,4 +500,12 @@ export function combatAction(c: Campaign, intent: Intent, rng: Random = secureRa
 }
 export function afterConsumable(c: Campaign, rng: Random = secureRandom) {
   if (c.combat) enemyTurn(c, rng);
+}
+
+export function finishCombatIfWon(c: Campaign) {
+  if (c.combat && c.combat.enemies.every((e) => e.hp === 0)) {
+    victory(c);
+    return true;
+  }
+  return false;
 }

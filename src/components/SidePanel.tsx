@@ -1,3 +1,4 @@
+import { locationFor, npcsAt } from '../lib/world';
 import { CLASSES, LOCATIONS, NPCS } from '../lib/content';
 import { ru, modifier, signed, gameTime } from '../lib/i18n';
 import type { Attribute, PublicCampaign, View } from '../lib/types';
@@ -15,7 +16,7 @@ export function SidePanel({
   busy: boolean;
 }) {
   const h = campaign.hero;
-  const loc = LOCATIONS[campaign.world.location];
+  const loc = locationFor(campaign);
   const q =
     campaign.world.quests.find((q) => q.status === 'active') ??
     campaign.world.quests.find((q) => q.status === 'rumor');
@@ -106,8 +107,8 @@ export function SidePanel({
         <div className="side-label">
           РЯДОМ С ВАМИ <Icon name="eye" size={13} />
         </div>
-        {loc.npcs.length ? (
-          loc.npcs
+        {npcsAt(campaign).length ? (
+          npcsAt(campaign)
             .filter((id) => campaign.world.npcs[id].alive)
             .map((id) => (
               <button
