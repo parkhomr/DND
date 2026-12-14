@@ -1,3 +1,4 @@
+import { ReleasePanel } from './components/ReleasePanel';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -19,10 +20,12 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, { error: bo
     return this.props.children;
   }
 }
+if (window.realms) document.documentElement.classList.add('desktop-mode');
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>
       <App />
+      {window.realms && <ReleasePanel />}
     </ErrorBoundary>
   </React.StrictMode>,
 );

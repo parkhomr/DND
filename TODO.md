@@ -34,7 +34,7 @@
 - [x] Extend integration/security tests, production build and desktop/mobile browser QA
 - [x] Document verified behavior, migrations and remaining limits
 
-Multiplayer remains secondary; preserve reliable single-player and document the networking prerequisites.
+The December co-op update adds a separate playable open-world mode while preserving these solo systems.
 
 ## Next priorities
 
@@ -42,6 +42,18 @@ Multiplayer remains secondary; preserve reliable single-player and document the 
 2. Deepen the six adventure structures with case-specific evidence, moral outcomes and fewer shared resolution shortcuts. Add authored stories and biome-specific encounters before increasing generation caps.
 3. Extend the small NPC routine/rumor simulation, faction conflict and settlement economy; full identity deception, pursuit, rebellion and city building remain outside the implemented mechanics.
 4. Balance long campaigns and property revenue, broaden tactical scenarios/equipment, and add accessibility, screen-reader and cross-browser coverage.
-5. Add recoverable authentication, import/export saves and database-backed leases. Follow [the multiplayer plan](docs/MULTIPLAYER.md) only after those foundations and private projections are tested.
+5. Extend [open-world co-op](docs/MULTIPLAYER.md) with recoverable accounts, member management, private dialogue, deeper class abilities and integration with solo world systems.
 
 No public deployment, paid infrastructure or live provider requests were performed for this update.
+
+## Open-world co-op — 2026-12-14
+
+- [x] Persistent invitation rooms with up to five independently controlled heroes
+- [x] Continuous walkable map, WASD/arrows, touch controls and click-to-walk pathfinding
+- [x] Main quest with three endings plus horror and detective branches
+- [x] Shared guardian battles, class differences, healing, resource costs and defeat recovery
+- [x] Server validation, member authorization, transaction serialization and request deduplication
+- [x] Shared quest journal/chat, responsive camera and polling reconnection
+- [x] Preserve original solo campaigns; document separate mode and LAN hosting
+
+Remaining scope: authored actions only in co-op; no unrestricted natural-language simulation, recoverable accounts, host moderation, public matchmaking or deployment.

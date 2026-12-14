@@ -1,4 +1,5 @@
 import { locationFor, npcsAt, knownObjects } from './lib/world';
+import { OpenWorld } from './components/OpenWorld';
 import { LivingView } from './components/LivingView';
 import { useCallback, useEffect, useState } from 'react';
 import { MainMenu } from './components/MainMenu';
@@ -17,7 +18,7 @@ import {
 } from './components/Views';
 import { LOCATIONS } from './lib/content';
 import { ru } from './lib/i18n';
-import { api, post } from './lib/api';
+import { api, post, requestId } from './lib/api';
 import { soundscape } from './lib/audio';
 import type {
   CharacterInput,
@@ -44,7 +45,11 @@ const demo: ProviderStatus = {
   description: 'Ограниченная авторская симуляция. Полноценная языковая модель не подключена.',
 };
 export function App() {
-  const [screen, setScreen] = useState<'menu' | 'creator' | 'game' | 'settings'>('menu');
+  const [lobby, resetLobby] = useState(0);
+  const [coopOnly, setCoopOnly] = useState(false);
+  const [screen, setScreen] = useState<'menu' | 'creator' | 'game' | 'settings' | 'openworld'>(
+    'menu',
+  );
   const [view, setView] = useState<View>('play');
   const [campaign, setCampaign] = useState<PublicCampaign | null>(null);
   const [briefs, setBriefs] = useState<CampaignBrief[]>([]);
@@ -60,12 +65,20 @@ export function App() {
     let active = true;
     async function init() {
       try {
-        const [status, list] = await Promise.all([
-          api<{ provider: ProviderStatus }>('/status'),
-          api<CampaignBrief[]>('/campaigns'),
-        ]);
+        const status = await api<{ provider: ProviderStatus; coopOnly?: boolean }>('/status');
         if (!active) return;
         setProvider(status.provider);
+        setCoopOnly(!!status.coopOnly);
+        if (
+          window.location.hash.startsWith('#claim=') ||
+          status.coopOnly ||
+          /^#join=[A-F0-9]{12}$/.test(window.location.hash)
+        ) {
+          setScreen('openworld');
+          return;
+        }
+        const list = await api<CampaignBrief[]>('/campaigns');
+        if (!active) return;
         setBriefs(list);
         const id = localStorage.getItem('lr_active');
         if (id && list.some((c) => c.id === id)) {
@@ -169,7 +182,7 @@ export function App() {
     try {
       const c = await post<PublicCampaign>(`/campaigns/${campaign.id}/actions`, {
         version: campaign.version,
-        requestId: crypto.randomUUID(),
+        requestId: requestId(),
         command: cmd,
       });
       setCampaign(c);
@@ -213,11 +226,23 @@ export function App() {
           <span>МИР ПРОБУЖДАЕТСЯ</span>
           <div className="loading-line" />
         </div>
+      ) : screen === 'openworld' ? (
+        <OpenWorld
+          key={lobby}
+          onBack={() => {
+            history.replaceState(null, '', window.location.pathname);
+            if (window.realms)
+              void window.realms.action('home').then(() => resetLobby((k) => k + 1));
+            else if (coopOnly) window.location.reload();
+            else setScreen('menu');
+          }}
+        />
       ) : screen === 'menu' ? (
         <MainMenu
           hasSave={!!briefs.length || !!campaign}
           loading={busy}
           provider={provider}
+          onWorld={() => setScreen('openworld')}
           onNew={() => setScreen('creator')}
           onContinue={() => void resume()}
           onSettings={() => setScreen('settings')}
@@ -300,7 +325,7 @@ export function App() {
               <button
                 title="Совместная игра"
                 aria-label="Совместная игра"
-                onClick={() => openView('lobby')}
+                onClick={() => setScreen('openworld')}
               >
                 <Icon name="users" size={18} />
               </button>

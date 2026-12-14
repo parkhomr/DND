@@ -321,7 +321,7 @@ For ordinary original commands (talk,buy,sell,rest,attack,cast,search,roll,join,
   }
 }
 export function createProvider(): AIProvider {
-  return process.env.OPENAI_API_KEY
+  return process.env.ENABLE_SOLO_AI === 'true' && process.env.OPENAI_API_KEY
     ? new OpenAIProvider(process.env.OPENAI_API_KEY, process.env.OPENAI_MODEL || 'gpt-4.1-mini')
     : new DemoProvider();
 }

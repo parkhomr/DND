@@ -1,12 +1,18 @@
 # LIVING REALMS · Живые миры
 
-A Russian-language, illustrated single-player RPG set in **Вейр**, a city that hears bells beneath the ground. Create a character, pursue or ignore three opening mysteries, and change a persistent world through exploration, negotiation, trade and tactical combat.
+**Desktop edition** · [Installation, multiplayer, save migration and releases](docs/DESKTOP.md)
+
+Launch the Linux AppImage or the Windows installer once. The desktop edition opens the real-time 3D co-op lobby and checks for updates on startup. The host can invite five friends. For development use Node 24, `npm ci` and `npm run desktop`.
+
+## Browser edition
+
+A Russian-language RPG with illustrated solo campaigns and a playable open-world co-op mode set in **Вейр**, a city that hears bells beneath the ground. Create a character, pursue or ignore three opening mysteries, and change a persistent world through exploration, negotiation, trade and tactical combat.
 
 The **Living World update** extends the existing game with validated multi-stage action plans, recurring adventures, NPC routines, faction operations, scene objects, property and new combat abilities. It runs offline; an optional OpenAI adapter can compose supported mechanics from natural Russian.
 
 ![A plan unfolding at the causeway](docs/action-plan-desktop.png)
 
-## Run locally
+## Run the browser version locally
 
 Requires **Node.js 22.13+**, npm and a modern browser. Node provides SQLite; no external database or API key is required.
 
@@ -26,7 +32,19 @@ npm start
 
 Open **http://127.0.0.1:3001**. Both modes bind to loopback by default. Stop an older server if its port is occupied. Production supports `HOST` and `PORT`; the development proxy uses port 3001. Nothing is deployed by these commands.
 
-## Play the update
+## Host 3D co-op online from your PC
+
+Run `npm run host`, open [the local lobby](http://127.0.0.1:3107), create a room and use **Пригласить по ссылке**. Keep the process running for friends. The public link changes after restart. Return guests to their seats using **Отряд → Вернуть героя**. Read [hosting and guest session limits](docs/MULTIPLAYER.md) before a multi-session campaign.
+
+## Play the open-world co-op update
+
+Choose **Открытый мир · играть с друзьями** on the main menu. Create a room and share its invitation code with up to five friends on the same server. Walk with **WASD / arrows**, drag to orbit, or use the touch controls. Each player moves independently and owns their health, gold and potions. Rooms save automatically and can be resumed from the open-world lobby.
+
+Explore nine 64×44 regions connected by wagon routes. Follow **Колокол Пустоты**, a main quest with three endings; investigate **Дом без рассвета**, a horror story; or solve **Последнее письмо**, a detective case. Pursue them in any order, choose peaceful or violent approaches, help allies in guardian battles, or simply explore. The world remains open after the main ending.
+
+The quest arrow leads to a trial and a final choice. Combat runs in real time. A local rules engine resolves seven kinds of improvised actions without an external AI service. Its characters and quest progress are separate from the original solo campaigns. See [multiplayer controls, mechanics and LAN hosting](docs/MULTIPLAYER.md).
+
+## Play the solo Living World update
 
 - Open **Живой мир** for nearby objects, new adventures, NPCs, factions and businesses. The original map, journal, inventory, character sheet and save screens remain available.
 - Try `Подкупить Бора за 5 монет` at the causeway: payment and persuasion are separate stages. Continue or cancel the plan; already completed actions remain. Save bookmarks preserve unfinished plans.
@@ -46,7 +64,7 @@ The original class abilities, three quests, dice tray, equipment, rest, defeat r
 cp .env.example .env
 ```
 
-Edit `.env` locally and restart the server. Set `OPENAI_API_KEY` and `OPENAI_MODEL` to an available model supporting the Responses API and strict JSON-schema output. Never use a `VITE_` variable for a secret or commit `.env`.
+Edit `.env` locally and restart the server. Only to explicitly opt into the solo adapter, set `ENABLE_SOLO_AI=true`, `OPENAI_API_KEY` and `OPENAI_MODEL` to an available model supporting the Responses API and strict JSON-schema output. Never use a `VITE_` variable for a secret or commit `.env`.
 
 Status distinguishes **demo**, **configured**, **connected** and **unavailable**. Configuring a key does not establish connectivity. The settings screen has an explicit health check; with a key it makes a small provider request, limited to once a minute per session. There are no background paid health pings.
 
@@ -82,4 +100,4 @@ See [actual QA results](docs/QA.md), [architecture](docs/ARCHITECTURE.md), [mech
 
 This is a bounded, playable local game. Adventure generation uses six authored structures with state-dependent selection, evidence and consequences; it is not unrestricted story synthesis. Geography uses persistent templates with a campaign cap. Disguise and forged papers are temporary mechanical conditions, not a full identity simulation; following someone prepares stealth rather than a detailed pursuit. Faction organization records an allied network and changes resources, not a complete revolution simulator. A settlement is a small upgradable camp/business, not a city builder. NPC routines and rumor transport are deliberately small deterministic simulations.
 
-Single player remains the supported mode. [The multiplayer plan](docs/MULTIPLAYER.md) covers authentication, room ownership, independent characters, private views, synchronization and reconnection; none is advertised as working. Live-model quality, deeper adventure-specific resolutions, balance over long campaigns, accessibility and broader device/browser testing remain priorities. No public deployment or paid services were used for this update.
+The new [open-world co-op mode](docs/MULTIPLAYER.md) supports 1–5 players with independent movement and a shared authored story. Anonymous sessions and invitation codes support trusted groups; recoverable accounts, public matchmaking and integration with solo AI mechanics remain future work. Live-model quality, deeper adventure-specific resolutions, balance over long campaigns, accessibility and broader device/browser testing remain priorities. No public deployment or paid services were used for this update.

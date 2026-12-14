@@ -747,34 +747,6 @@ export function CampaignView({
     );
   if (view === 'saves')
     return <SavesView campaign={campaign} busy={busy} onLoaded={onLoaded} onError={onError} />;
-  if (view === 'lobby')
-    return (
-      <div className="content-page">
-        <PageHeader
-          eyebrow="ИСТОРИИ СТАНОВЯТСЯ ЛУЧШЕ ВМЕСТЕ"
-          title="У костра есть место"
-          description="В этой версии Вейр ждёт одного путника."
-          icon="users"
-        />
-        <div className="lobby-card">
-          <Icon name="camp" size={64} />
-          <h2>Пока — одиночное путешествие</h2>
-          <p>
-            Совместная игра на 2–5 участников ещё не реализована. Кампания, персонажи и сохранения
-            уже хранятся на сервере, но комнаты и синхронизация ходов требуют отдельной разработки.
-          </p>
-          <div className="lobby-slots">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i}>
-                {i === 0 ? <Portrait index={h.portrait} /> : <Icon name="lock" size={22} />}
-                <span>{i === 0 ? h.name : 'В будущем'}</span>
-              </div>
-            ))}
-          </div>
-          <span className="status-pill">Одиночная кампания · серверные сохранения</span>
-        </div>
-      </div>
-    );
   return null;
 }
 function SavesView({

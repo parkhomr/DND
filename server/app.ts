@@ -1,4 +1,6 @@
+import { GAME_PROTOCOL } from '../src/lib/protocol';
 import express from 'express';
+import { overworldRouter } from './overworld';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { resolve as pathResolve } from 'node:path';
@@ -17,10 +19,29 @@ import { demoPlan } from './demo-plans';
 export function createApp(
   store: Store,
   provider: AIProvider = createProvider(),
-  options: { rng?: Random } = {},
+  options: {
+    webRoot?: string;
+    strictProtocol?: boolean;
+    rng?: Random;
+    coopOnly?: boolean;
+    publicUrl?: () => string;
+  } = {},
 ) {
   const app = express();
   app.disable('x-powered-by');
+  app.use('/api', (req, res, next) => {
+    res.setHeader('X-Realms-Protocol', GAME_PROTOCOL);
+    const client = req.get('X-Realms-Protocol');
+    if (
+      req.path.startsWith('/rooms') &&
+      (options.strictProtocol || client) &&
+      client !== GAME_PROTOCOL
+    ) {
+      res.status(426).json({ error: 'Версии игры несовместимы. Обновите игру у всех участников.' });
+      return;
+    }
+    next();
+  });
   app.use(express.json({ limit: '12kb' }));
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -31,6 +52,11 @@ export function createApp(
       req.method !== 'GET' &&
       req.headers.origin &&
       req.headers.origin !== `${req.protocol}://${req.headers.host}` &&
+      !(
+        options.coopOnly &&
+        req.headers.origin === options.publicUrl?.() &&
+        !!options.publicUrl?.()
+      ) &&
       !/^http:\/\/(127\.0\.0\.1|localhost):5173$/.test(req.headers.origin)
     ) {
       res.status(403).json({ error: 'Запрос с другого сайта отклонён.' });
@@ -38,6 +64,11 @@ export function createApp(
     }
     next();
   });
+  if (options.coopOnly)
+    app.use('/api', (req, res, next) => {
+      if (req.path === '/status' || req.path === '/rooms' || req.path.startsWith('/rooms/')) next();
+      else res.sendStatus(404);
+    });
   app.use('/api', (req, res, next) => {
     const cookies = Object.fromEntries(
       (req.headers.cookie ?? '').split(';').map((s) => s.trim().split('=')),
@@ -56,21 +87,26 @@ export function createApp(
   });
   const limits = new Map<string, { count: number; reset: number }>();
   app.use('/api', (req, res, next) => {
-    const key = res.locals.owner as string;
+    const key = res.locals.owner + (req.path.startsWith('/rooms') ? ':rooms' : ':game');
     const now = Date.now();
     let entry = limits.get(key);
     if (!entry || entry.reset < now) {
       entry = { count: 0, reset: now + 60000 };
       limits.set(key, entry);
     }
+    if (req.path.startsWith('/rooms') && req.method === 'GET') {
+      next();
+      return;
+    }
     entry.count++;
     if (limits.size > 5000) for (const [k, v] of limits) if (v.reset < now) limits.delete(k);
-    if (entry.count > 100) {
+    if (entry.count > (req.path.startsWith('/rooms') ? 650 : 100)) {
       res.status(429).json({ error: 'Слишком много действий. Подождите минуту.' });
       return;
     }
     next();
   });
+  app.use('/api/rooms', overworldRouter(store));
   const busy = new Set<string>();
   const healthNext = new Map<string, number>();
   app.get('/api/diagnostics', (_req, res) =>
@@ -103,7 +139,13 @@ export function createApp(
     res.json({ provider: status });
   });
   app.get('/api/status', (_req, res) =>
-    res.json({ provider: provider.status, multiplayer: false }),
+    res.json({
+      provider: provider.status,
+      multiplayer: true,
+      serverTime: Date.now(),
+      coopOnly: options.coopOnly,
+      publicUrl: options.publicUrl?.(),
+    }),
   );
   app.get('/api/campaigns', (_req, res) => res.json(store.list(res.locals.owner)));
   app.post('/api/campaigns', (req, res) => {
@@ -248,9 +290,10 @@ export function createApp(
     res.attachment(`veyr-${c.id}.json`).json(c);
   });
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Неизвестный путь.' }));
-  if (existsSync(pathResolve('dist/index.html'))) {
-    app.use(express.static(pathResolve('dist')));
-    app.get('/{*path}', (_req, res) => res.sendFile(pathResolve('dist/index.html')));
+  const webRoot = options.webRoot || process.env.GAME_DIST || 'dist';
+  if (existsSync(pathResolve(webRoot, 'index.html'))) {
+    app.use(express.static(pathResolve(webRoot)));
+    app.get('/{*path}', (_req, res) => res.sendFile(pathResolve(webRoot, 'index.html')));
   }
   app.use(
     (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

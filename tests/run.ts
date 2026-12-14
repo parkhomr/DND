@@ -4,3 +4,5 @@ import './ai.test';
 import './living.test';
 import './combat-update.test';
 import './provider-update.test';
+
+import './overworld.test';

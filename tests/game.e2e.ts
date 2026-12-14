@@ -270,7 +270,7 @@ test('campaign library switches owned characters and persists the selected campa
     page.locator('.hero-card').getByRole('heading', { name: 'Другой Путник' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Совместная игра', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Пока — одиночное путешествие' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ваш путешественник' })).toBeVisible();
 });
 
 test('configured AI failure falls back visibly and origin checks reject foreign writes', async ({

@@ -1,6 +1,7 @@
 import { Icon, Sigil } from './Icons';
 import type { ProviderStatus } from '../lib/types';
 export function MainMenu({
+  onWorld,
   onNew,
   onContinue,
   onSettings,
@@ -8,6 +9,7 @@ export function MainMenu({
   provider,
   loading,
 }: {
+  onWorld: () => void;
   onNew: () => void;
   onContinue: () => void;
   onSettings: () => void;
@@ -50,6 +52,11 @@ export function MainMenu({
           Кем станете вы, когда он прозвонит снова?
         </p>
         <div className="menu-buttons">
+          <button className="button primary large" onClick={onWorld}>
+            <Icon name="users" size={20} />
+            Открытый мир · играть с друзьями
+            <Icon name="arrow" />
+          </button>
           <button
             className="button primary large"
             onClick={hasSave ? onContinue : onNew}

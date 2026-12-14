@@ -1,6 +1,6 @@
 {
   "name": "living-realms",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,14 +10,23 @@
     "test": "node --import tsx tests/run.ts",
     "test:e2e": "playwright test",
     "check": "tsc --noEmit",
-    "format": "prettier --write src server tests *.ts *.json *.md docs/*.md"
+    "format": "prettier --write src server tests *.ts *.json *.md docs/*.md",
+    "host": "npm run build && node --import tsx server/host.ts",
+    "desktop:web": "tsc --noEmit && vite build --outDir desktop-out-web",
+    "desktop": "npm run desktop:web && node scripts/desktop.mjs && electron .",
+    "dist:linux": "npm run desktop:web && node scripts/desktop.mjs linux && electron-builder --config electron-builder.cjs --linux AppImage --x64 --publish never",
+    "dist:win": "npm run desktop:web && node scripts/desktop.mjs win && node scripts/windows.cjs --config electron-builder.cjs --win nsis --x64 --publish never",
+    "test:update": "node scripts/update-test.mjs"
   },
   "dependencies": {
+    "@types/three": "^0.180.0",
     "dotenv": "^17.2.0",
+    "electron-updater": "6.8.11",
     "express": "^5.1.0",
     "lucide-react": "^0.468.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "three": "^0.180.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
@@ -28,6 +37,9 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
     "concurrently": "^9.2.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
     "prettier": "^3.9.10",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
@@ -35,5 +47,9 @@
   },
   "engines": {
     "node": ">=22.13.0"
-  }
+  },
+  "main": "desktop-out/main.cjs",
+  "description": "Живые миры — кооперативная ролевая игра",
+  "author": "parkhomr",
+  "repository": "github:parkhomr/DND"
 }

@@ -1,0 +1,239 @@
+.release-widget {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 300;
+  color: #ffe7bd;
+  font: 12px Manrope;
+}
+.release-widget section,
+.desktop-nav,
+.release-badge,
+.desktop-drawer {
+  background: linear-gradient(130deg, #261e22f7, #10141df7);
+  border: 1px solid #b78d54a1;
+  border-radius: 6px;
+  box-shadow: 0 8px 26px #05041566;
+}
+.release-badge,
+.desktop-nav button {
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  color: #eed2a2;
+}
+.release-widget section {
+  position: absolute;
+  bottom: 44px;
+  left: 0;
+  width: 338px;
+  padding: 22px;
+}
+.release-widget h2 {
+  font: 600 25px/1.08 var(--serif);
+  margin: 10px 0;
+}
+.release-widget p {
+  line-height: 1.6;
+  color: #d0c6b7;
+}
+.release-widget small {
+  letter-spacing: 1.7px;
+  color: #d4a969;
+}
+.release-widget progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: #e6b668;
+  margin-bottom: 6px;
+}
+.release-widget .button {
+  font-size: 11px;
+  margin: 12px 6px 0 0;
+}
+.release-close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+.desktop-mode .ow-shell,
+.desktop-mode .ow-layout,
+.desktop-mode .ow-map-column,
+.desktop-mode .ow-map,
+.desktop-mode .realm-3d,
+.desktop-mode .ow-map > svg {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  display: block;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.desktop-mode .ow-header,
+.desktop-mode .ow-controls,
+.desktop-mode .gear-row,
+.desktop-mode .ow-sidebar,
+.desktop-mode .ow-map-heading {
+  display: none;
+}
+.desktop-mode .ow-status {
+  position: fixed;
+  bottom: 58px;
+  left: 16px;
+  max-width: 300px;
+  padding: 10px 15px;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 1px solid #b28c5280;
+  border-radius: 5px;
+}
+.desktop-mode .ow-status .ow-avatar,
+.desktop-mode .ow-status button {
+  display: none;
+}
+.desktop-mode .ow-status .ow-health {
+  min-width: 120px;
+}
+.desktop-mode .ow-sidebar.open,
+.desktop-mode .gear-row.open,
+.desktop-mode .ow-header.open {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  right: 12px;
+  top: 72px;
+  bottom: 68px;
+  width: 370px;
+  max-height: none;
+  overflow: auto;
+  z-index: 12;
+  background: #15131bf7;
+  border: 1px solid #ac874e;
+  border-radius: 6px;
+  box-shadow: 0 12px 52px #0007;
+}
+.desktop-mode .gear-row.open,
+.desktop-mode .ow-header.open {
+  padding: 24px;
+  gap: 12px;
+  height: fit-content;
+  max-height: 75vh;
+}
+.desktop-mode .gear-row.open button {
+  padding: 14px;
+}
+.desktop-mode .ow-header.open .ow-brand {
+  display: none;
+}
+.desktop-mode .ow-map-heading.open {
+  display: flex;
+  position: fixed;
+  top: 14px;
+  right: 15px;
+  z-index: 12;
+  background: #15131be8;
+  padding: 12px;
+}
+.desktop-mode .ow-map-heading.open > div {
+  display: none;
+}
+.desktop-mode .ow-error {
+  position: fixed;
+  z-index: 18;
+  left: 25%;
+  bottom: 115px;
+  max-width: 50vw;
+  overflow-wrap: anywhere;
+}
+.desktop-nav {
+  position: fixed;
+  bottom: 14px;
+  right: 14px;
+  z-index: 15;
+  display: flex;
+}
+.desktop-nav button:hover,
+.release-badge:hover {
+  background: #bda25b24;
+}
+.desktop-mode .party-rail {
+  top: 18%;
+  max-height: 60vh;
+  overflow: hidden;
+}
+.desktop-mode .party-rail > div {
+  width: 49px;
+}
+.desktop-mode .quick-slots {
+  bottom: 61px;
+}
+.desktop-mode .ow-log {
+  max-height: 32vh;
+}
+.desktop-mode .ow-log-lines {
+  max-height: 15vh;
+}
+.desktop-mode .ow-sidebar-content {
+  min-height: 120px;
+}
+.desktop-mode .ow-lobby {
+  overflow: auto;
+}
+.desktop-mode .ow-entry {
+  max-height: 87vh;
+  overflow: auto;
+}
+.desktop-mode .ow-header.open button[aria-label='Выйти в меню'] {
+  font-size: 0;
+}
+.desktop-mode .ow-header.open button[aria-label='Выйти в меню']:after {
+  content: 'Сохранить и выйти в меню';
+  font-size: 13px;
+  color: #ffdba5;
+}
+.desktop-mode .ow-map .play-tools button:first-child {
+  display: none;
+}
+.graphics {
+  width: 100%;
+  text-align: left;
+  font: 12px Manrope;
+  color: #f0ce99;
+}
+.graphics summary {
+  cursor: pointer;
+  padding: 8px 2px;
+}
+.graphics label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 0;
+  color: #f4e6cf;
+}
+.graphics input,
+.graphics select {
+  width: auto;
+  max-width: 44%;
+  accent-color: #dfab62;
+}
+.graphics select {
+  padding: 4px;
+  background: #1a1820;
+  color: inherit;
+}
+.desktop-mode .ow-header.open {
+  height: auto;
+  max-height: calc(100vh - 150px);
+  justify-content: flex-start;
+}
+.desktop-mode .ow-header.open > * {
+  flex-shrink: 0;
+}

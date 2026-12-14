@@ -8,3 +8,8 @@ data/*
 playwright-report/
 test-results/
 *.log
+dist-atlas/
+desktop-out/
+release/
+build/bin/
+desktop-out-web/

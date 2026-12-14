@@ -1,0 +1,72 @@
+name: Desktop builds and updates
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Require a matching stable tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node -e "const v=require('./package.json').version; if (!/^\d+\.\d+\.\d+$/.test(v)||process.env.GITHUB_REF_NAME!=='v'+v) process.exit(1)"
+      - run: npm ci
+      - run: npm test
+      - name: Linux distribution and real update
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:update
+      - name: Windows distribution
+        if: runner.os == 'Windows'
+        run: npm run dist:win
+      - name: Test the Windows installer and updater
+        if: runner.os == 'Windows'
+        run: node scripts/update-test.mjs --windows-ci
+      - name: Verify release checksums and provider
+        run: node scripts/check-release.mjs ${{ runner.os == 'Linux' && 'linux' || 'win' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            release/*.AppImage
+            release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
+            release/latest-linux.yml
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: game-*
+          path: installers
+          merge-multiple: true
+      - name: Publish only after both installers and feeds are complete
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: installers
+        run: |
+          set -eu
+          for asset in *.AppImage *.exe *.exe.blockmap latest.yml latest-linux.yml; do test -s "$asset"; done
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes *.AppImage *.exe *.exe.blockmap latest.yml latest-linux.yml
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
