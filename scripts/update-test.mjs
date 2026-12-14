@@ -197,6 +197,8 @@ try {
   await page.waitForTimeout(16000);
   assert.equal((await page.evaluate(() => window.realms.status())).phase, 'ready');
   await page.keyboard.press('Escape');
+  if (!(await page.locator('.ow-header').isVisible()))
+    await page.locator('.desktop-nav').getByText(/Меню/).click();
   await page.locator('[aria-label="Выйти в меню"]').click();
   await page.locator('.ow-lobby').waitFor();
   await expect(page.locator('.release-widget section')).toBeVisible();
